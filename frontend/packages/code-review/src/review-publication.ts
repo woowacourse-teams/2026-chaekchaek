@@ -1,6 +1,9 @@
-import type { GitHubCommitComment } from './review-result.ts';
+import { env } from 'node:process';
 
-export function getGitHubCommitsUrl(originUrl: string) {
+import type { GitHubCommitComment } from './review-result.ts';
+import { git } from './review-scope.ts';
+
+function getGitHubCommitsUrl(originUrl: string) {
   const url = URL.parse(originUrl.replace(/^git@github\.com:/i, 'ssh://git@github.com/'));
   const path = url?.pathname.replace(/\/$/, '').replace(/\.git$/i, '');
   if (
@@ -35,14 +38,11 @@ async function postCommitComment(commitsUrl: string, comment: GitHubCommitCommen
   }
 }
 
-export async function publishReviewComments(
-  originUrl: string,
+async function publishReviewComments(
+  commitsUrl: string,
   comments: readonly GitHubCommitComment[],
   token: string,
 ) {
-  if (comments.length === 0) return;
-
-  const commitsUrl = getGitHubCommitsUrl(originUrl);
   let publishedCount = 0;
 
   // eslint-disable-next-line no-restricted-syntax -- Post in order and stop at the first failure.
@@ -59,4 +59,20 @@ export async function publishReviewComments(
       );
     }
   }
+}
+
+export default function prepareReviewPublication(
+  repository: string,
+  comments: readonly GitHubCommitComment[],
+) {
+  if (comments.length === 0) return null;
+
+  const token = env.GITHUB_TOKEN?.trim();
+  if (!token) {
+    throw new Error('GitHub 리뷰 댓글을 기록하려면 GITHUB_TOKEN을 설정해야 합니다.');
+  }
+
+  const originUrl = git(repository, 'remote', 'get-url', '--push', 'origin').trim();
+  const commitsUrl = getGitHubCommitsUrl(originUrl);
+  return { publish: () => publishReviewComments(commitsUrl, comments, token) };
 }
