@@ -6,9 +6,11 @@
   "scripts": {
     "code-review": "node ./src/cli.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src --ext .ts"
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run --environment node"
   },
   "devDependencies": {
-    "@types/node": "^24.19.4"
+    "@types/node": "^24.19.4",
+    "vitest": "^4.1.10"
   }
 }
