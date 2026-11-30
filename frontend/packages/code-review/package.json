@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "code-review": "node ./src/cli.ts"
+    "code-review": "node ./src/cli.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4"
   }
 }
