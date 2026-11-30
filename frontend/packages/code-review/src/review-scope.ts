@@ -41,8 +41,12 @@ function configureOriginTracking(repository: string, branch: string, localRef: s
   git(repository, 'config', '--local', '--replace-all', `branch.${branch}.merge`, localRef);
 }
 
+export function getRepositoryRoot(cwd: string) {
+  return git(cwd, 'rev-parse', '--show-toplevel').replace(/\r?\n$/, '');
+}
+
 export function getReviewScope(cwd: string): ReviewScope {
-  const repository = git(cwd, 'rev-parse', '--show-toplevel').replace(/\r?\n$/, '');
+  const repository = getRepositoryRoot(cwd);
   const branch = git(repository, 'branch', '--show-current').trim();
   if (!branch) {
     throw new Error('현재 체크아웃된 로컬 브랜치를 확인할 수 없습니다.');

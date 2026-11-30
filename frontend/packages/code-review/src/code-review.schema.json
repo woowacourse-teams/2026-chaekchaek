@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "inlineComments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string" },
+          "line": { "type": "integer" },
+          "body": { "type": "string" }
+        },
+        "required": ["path", "line", "body"],
+        "additionalProperties": false
+      }
+    },
+    "overallComment": { "type": ["string", "null"] }
+  },
+  "required": ["inlineComments", "overallComment"],
+  "additionalProperties": false
+}
