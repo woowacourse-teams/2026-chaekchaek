@@ -55,7 +55,8 @@ Codex는 프로그램에서 처리할 수 있는 구조화된 형식으로 응�
 
 - Node.js에서 실행한다.
 - 구현에는 TypeScript와 셸 스크립트를 사용한다.
-- 기존 프런트엔드 테스트 환경은 Vitest, React Testing Library, 모킹에 사용하는 MSW로 구성되어 있다.
+- 테스트는 Vitest로 작성하고 Node 환경에서 실행한다.
+- GitHub API를 `fetch`로 직접 호출하는 경우, 테스트에서는 Vitest로 `fetch`를 모킹한다.
 
 ## 개발 프로세스
 
