@@ -40,10 +40,14 @@ function fetchOriginBranch(repository: string, localRef: string, originRef: stri
   }
 }
 
-function configureOriginTracking(repository: string, branch: string, localRef: string) {
+export function tracksOriginBranch(repository: string, localRef: string) {
   const format = '%(upstream:remotename)%00%(upstream:remoteref)';
   const upstream = git(repository, 'for-each-ref', `--format=${format}`, '--', localRef).trimEnd();
-  if (upstream === `origin\0${localRef}`) return;
+  return upstream === `origin\0${localRef}`;
+}
+
+function configureOriginTracking(repository: string, branch: string, localRef: string) {
+  if (tracksOriginBranch(repository, localRef)) return;
 
   git(repository, 'config', '--local', '--replace-all', `branch.${branch}.remote`, 'origin');
   git(repository, 'config', '--local', '--replace-all', `branch.${branch}.merge`, localRef);
@@ -53,13 +57,30 @@ export function getRepositoryRoot(cwd: string) {
   return git(cwd, 'rev-parse', '--show-toplevel').replace(/\r?\n$/, '');
 }
 
-export function getReviewScope(cwd: string): ReviewScope {
-  const repository = getRepositoryRoot(cwd);
+export function getCurrentBranch(repository: string) {
   const branch = git(repository, 'branch', '--show-current').trim();
   if (!branch) {
     throw new Error('현재 체크아웃된 로컬 브랜치를 확인할 수 없습니다.');
   }
 
+  return branch;
+}
+
+export function assertFastForward(repository: string, baseSha: string, headSha: string) {
+  try {
+    git(repository, '--no-replace-objects', 'merge-base', '--is-ancestor', baseSha, headSha);
+  } catch (error) {
+    if (error instanceof Error && 'status' in error && error.status === 1) {
+      throw new Error(
+        '원격 브랜치가 앞서거나 로컬 브랜치와 이력이 갈라져 리뷰 범위를 특정할 수 없습니다.',
+      );
+    }
+    throw error;
+  }
+}
+
+export function getReviewScope(cwd: string, branch = getCurrentBranch(cwd)): ReviewScope {
+  const repository = getRepositoryRoot(cwd);
   const localRef = `refs/heads/${branch}`;
   const headSha = git(repository, 'rev-parse', '--verify', localRef).trim();
   const originRef = `refs/remotes/origin/${branch}`;
@@ -72,17 +93,7 @@ export function getReviewScope(cwd: string): ReviewScope {
   }
 
   const baseSha = git(repository, 'rev-parse', '--verify', originRef).trim();
-
-  try {
-    git(repository, 'merge-base', '--is-ancestor', baseSha, headSha);
-  } catch (error) {
-    if (error instanceof Error && 'status' in error && error.status === 1) {
-      throw new Error(
-        '원격 브랜치가 앞서거나 로컬 브랜치와 이력이 갈라져 리뷰 범위를 특정할 수 없습니다.',
-      );
-    }
-    throw error;
-  }
+  assertFastForward(repository, baseSha, headSha);
 
   const diff = git(repository, 'diff', ...standardDiffOptions, baseSha, headSha, '--', 'frontend/');
   return { baseSha, headSha, diff };
