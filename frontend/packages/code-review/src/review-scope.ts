@@ -6,7 +6,15 @@ export type ReviewScope = {
   diff: string;
 };
 
-function git(cwd: string, ...args: string[]) {
+export const standardDiffOptions = [
+  '--no-color',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+] as const;
+
+export function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: Infinity, stdio: 'pipe' });
 }
 
@@ -76,6 +84,6 @@ export function getReviewScope(cwd: string): ReviewScope {
     throw error;
   }
 
-  const diff = git(repository, 'diff', baseSha, headSha, '--', 'frontend/');
+  const diff = git(repository, 'diff', ...standardDiffOptions, baseSha, headSha, '--', 'frontend/');
   return { baseSha, headSha, diff };
 }

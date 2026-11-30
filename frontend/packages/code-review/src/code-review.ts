@@ -12,7 +12,7 @@ export type CodeReview = {
 
 const schemaPath = fileURLToPath(new URL('./code-review.schema.json', import.meta.url));
 
-export function reviewCode(repository: string, scope: ReviewScope): CodeReview {
+export function reviewCode(repository: string, scope: ReviewScope): unknown {
   if (!scope.diff.trim()) {
     return { inlineComments: [], overallComment: null };
   }
@@ -56,7 +56,7 @@ export function reviewCode(repository: string, scope: ReviewScope): CodeReview {
   );
 
   try {
-    return JSON.parse(response) as CodeReview;
+    return JSON.parse(response) as unknown;
   } catch (error) {
     throw new Error('Codex 리뷰 응답을 JSON으로 읽을 수 없습니다.', { cause: error });
   }
