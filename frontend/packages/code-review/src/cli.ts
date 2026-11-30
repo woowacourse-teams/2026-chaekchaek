@@ -1,3 +1,12 @@
-import { stdout } from 'node:process';
+import process from 'node:process';
 
-stdout.write('코드 리뷰 CLI가 실행되었습니다.\n');
+import { getReviewScope } from './review-scope.ts';
+
+try {
+  const { diff } = getReviewScope(process.cwd());
+  process.stdout.write(diff);
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  process.stderr.write(`${message}\n`);
+  process.exitCode = 1;
+}

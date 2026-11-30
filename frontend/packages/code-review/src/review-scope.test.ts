@@ -52,8 +52,7 @@ beforeEach(() => {
 
   git(fixtureDirectory, 'init', '--template=', `--initial-branch=${remoteBranch}`, remote);
   initialSha = commitFiles(remote, 'Initial frontend', { [frontendFile]: 'initial\n' });
-  git(fixtureDirectory, 'clone', '--origin', 'review-remote', remote, local);
-  git(local, 'branch', '--move', 'local-review');
+  git(fixtureDirectory, 'clone', '--origin', 'origin', remote, local);
 });
 
 afterEach(() => {
@@ -61,12 +60,17 @@ afterEach(() => {
   if (fixtureDirectory) rmSync(fixtureDirectory, { recursive: true, force: true });
 });
 
-test('최신 추적 브랜치 SHA와 현재 로컬 브랜치 SHA 사이의 frontend 누적 diff를 반환한다', async () => {
+test('다른 원격의 추적 설정을 바꾸고 최신 origin 기준으로 frontend 누적 diff를 반환한다', async () => {
+  git(remote, 'branch', 'previous-review');
+  git(local, 'remote', 'add', 'secondary', remote);
+  git(local, 'fetch', 'secondary');
+  git(local, 'branch', '--set-upstream-to=secondary/previous-review');
+
   const baseSha = commitFiles(remote, 'Advance remote', { [frontendFile]: 'remote baseline\n' });
   // Fetch by path to advance the local branch while leaving its remote-tracking ref stale.
   git(local, 'fetch', remote, `refs/heads/${remoteBranch}`);
   git(local, 'merge', '--ff-only', 'FETCH_HEAD');
-  expect(git(local, 'rev-parse', '@{upstream}').trim()).toBe(initialSha);
+  expect(git(local, 'rev-parse', `refs/remotes/origin/${remoteBranch}`).trim()).toBe(initialSha);
 
   commitFiles(local, 'First local change', {
     [frontendFile]: 'first local line\nintermediate line\n',
@@ -87,14 +91,38 @@ test('최신 추적 브랜치 SHA와 현재 로컬 브랜치 SHA 사이의 front
   expect(scope.diff).toContain('+final local line');
   expect(scope.diff).not.toContain('intermediate line');
   expect(scope.diff).not.toContain('notes.txt');
+  expect(git(local, 'rev-parse', '--symbolic-full-name', '@{upstream}').trim()).toBe(
+    `refs/remotes/origin/${remoteBranch}`,
+  );
 });
 
-test('추적 브랜치가 없으면 안내 메시지와 함께 실패한다', async () => {
+test('추적 설정이 없으면 같은 이름의 origin 브랜치를 추적하고 리뷰 범위를 반환한다', async () => {
   git(local, 'branch', '--unset-upstream');
+  const headSha = commitFiles(local, 'Local frontend change', { [frontendFile]: 'local change\n' });
+
+  const scope = await getReviewScope(commandDirectory);
+
+  expect(scope).toEqual({
+    baseSha: initialSha,
+    headSha,
+    diff: git(local, 'diff', initialSha, headSha, '--', 'frontend/'),
+  });
+  expect(git(local, 'rev-parse', '--symbolic-full-name', '@{upstream}').trim()).toBe(
+    `refs/remotes/origin/${remoteBranch}`,
+  );
+});
+
+test('같은 이름의 origin 브랜치가 없으면 추적 설정을 남기고 리뷰 범위를 특정하지 못한다', async () => {
+  const localBranch = 'local-only';
+  const branchRef = `refs/heads/${localBranch}`;
+  git(local, 'switch', '-c', localBranch);
 
   await expect(async () => getReviewScope(commandDirectory)).rejects.toThrow(
-    '추적 브랜치가 설정되어 있지 않습니다',
+    '리뷰 범위를 특정할 수 없습니다',
   );
+  expect(git(local, 'config', '--get', `branch.${localBranch}.remote`).trim()).toBe('origin');
+  expect(git(local, 'config', '--get', `branch.${localBranch}.merge`).trim()).toBe(branchRef);
+  expect(git(remote, 'for-each-ref', '--format=%(refname)', branchRef).trim()).toBe('');
 });
 
 test('원격 브랜치가 앞서면 리뷰 범위를 반환하지 않는다', async () => {
