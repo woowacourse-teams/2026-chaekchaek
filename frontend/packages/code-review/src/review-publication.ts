@@ -1,7 +1,22 @@
+import { readFileSync } from 'node:fs';
 import { env } from 'node:process';
+import { parseEnv } from 'node:util';
 
 import type { GitHubCommitComment } from './review-result.ts';
 import { git } from './review-scope.ts';
+
+function readGitHubToken() {
+  const configuredToken = env.GITHUB_TOKEN?.trim();
+  if (configuredToken) return configuredToken;
+
+  try {
+    const config = readFileSync(new URL('../.env', import.meta.url), 'utf8');
+    return parseEnv(config).GITHUB_TOKEN?.trim();
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
 
 function getGitHubCommitsUrl(originUrl: string) {
   const url = URL.parse(originUrl.replace(/^git@github\.com:/i, 'ssh://git@github.com/'));
@@ -67,9 +82,11 @@ export default function prepareReviewPublication(
 ) {
   if (comments.length === 0) return null;
 
-  const token = env.GITHUB_TOKEN?.trim();
+  const token = readGitHubToken();
   if (!token) {
-    throw new Error('GitHub 리뷰 댓글을 기록하려면 GITHUB_TOKEN을 설정해야 합니다.');
+    throw new Error(
+      'GitHub 리뷰 댓글을 기록하려면 code-review의 .env 또는 환경 변수에 GITHUB_TOKEN을 설정해야 합니다.',
+    );
   }
 
   const originUrl = git(repository, 'remote', 'get-url', '--push', 'origin').trim();
