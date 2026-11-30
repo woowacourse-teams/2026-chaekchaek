@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { env } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import type { ReviewScope } from './review-scope.ts';
@@ -52,7 +53,14 @@ export function reviewCode(repository: string, scope: ReviewScope): unknown {
       schemaPath,
       '-',
     ],
-    { cwd: repository, input: prompt, encoding: 'utf8', maxBuffer: Infinity, stdio: 'pipe' },
+    {
+      cwd: repository,
+      input: prompt,
+      encoding: 'utf8',
+      maxBuffer: Infinity,
+      stdio: 'pipe',
+      env: { ...env, GITHUB_TOKEN: undefined, GH_TOKEN: undefined },
+    },
   );
 
   try {
