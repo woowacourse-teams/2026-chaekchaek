@@ -168,6 +168,33 @@ test('첫 리뷰에서 더 가까운 기준 커밋이 하나면 그 커밋 이�
   });
 });
 
+test('복사한 브랜치의 첫 리뷰에서 원본 브랜치의 복사 시점까지의 변경을 제외한다', () => {
+  const parentOnlyFile = 'frontend/parent-only.txt';
+  git(local, 'branch', 'fe-develop');
+  git(local, 'switch', '-c', 'feature/a');
+  const baseSha = commitFiles(local, 'Parent feature at copy', {
+    [parentOnlyFile]: 'feature A\n',
+  });
+  git(local, 'branch', '-c', 'feature/a', 'feature/b');
+  commitFiles(local, 'Parent feature after copy', {
+    [parentOnlyFile]: 'continued feature A\n',
+  });
+  git(local, 'switch', 'feature/b');
+  const headSha = commitFiles(local, 'Child feature', { [frontendFile]: 'feature B\n' });
+
+  const scope = getReviewScope(commandDirectory);
+
+  expect(scope).toEqual({
+    baseSha,
+    headSha,
+    diff: git(local, 'diff', baseSha, headSha, '--', 'frontend/'),
+    originBranchExists: false,
+    baseInference: 'unique-candidate',
+  });
+  expect(scope.diff).not.toContain(parentOnlyFile);
+  expect(scope.diff).toContain('+feature B');
+});
+
 test('첫 리뷰에서 기준 커밋 후보가 여러 개면 fe-develop 공통 조상 이후의 변경을 모두 반환한다', () => {
   git(local, 'branch', 'fe-develop');
   git(local, 'switch', '-c', 'feature/a');

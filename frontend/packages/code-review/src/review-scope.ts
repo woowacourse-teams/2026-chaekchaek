@@ -124,10 +124,18 @@ function resolveDevelopCommit(repository: string, localRef: string) {
 
 function conflictsWithBranchCreation(repository: string, localRef: string, candidate: string) {
   const reflog = git(repository, 'reflog', 'show', '--format=%H%x00%gs', localRef, '--');
-  const [creationSha, subject] = reflog.trimEnd().split('\n').at(-1)?.split('\0') ?? [];
-  if (!creationSha || !subject?.startsWith('branch: Created from ') || creationSha === candidate) {
-    return false;
-  }
+  const entries = reflog
+    .trimEnd()
+    .split('\n')
+    .map((entry) => entry.split('\0'));
+  const copyEntry = entries.find(([, subject]) =>
+    subject?.startsWith('Branch: copied refs/heads/'),
+  );
+  const [oldestSha, oldestSubject] = entries.at(-1) ?? [];
+  const creationSha =
+    copyEntry?.[0] ?? (oldestSubject?.startsWith('branch: Created from ') ? oldestSha : undefined);
+
+  if (!creationSha || creationSha === candidate) return false;
   return !findMergeBases(repository, creationSha, candidate).includes(candidate);
 }
 
