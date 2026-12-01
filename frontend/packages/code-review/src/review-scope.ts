@@ -113,17 +113,13 @@ function findMergeBases(repository: string, headSha: string, otherSha: string) {
 }
 
 function resolveDevelopCommit(repository: string, localRef: string) {
-  const cached = resolveCommit(repository, originDevelopRef);
-  if (cached) return cached;
+  if (localRef === developRef) return undefined;
 
-  const local = localRef === developRef ? undefined : resolveCommit(repository, developRef);
-  if (local) return local;
-
-  if (localRef !== developRef && fetchOriginBranch(repository, developRef, originDevelopRef)) {
+  if (fetchOriginBranch(repository, developRef, originDevelopRef)) {
     return resolveCommit(repository, originDevelopRef);
   }
 
-  return undefined;
+  return resolveCommit(repository, developRef) ?? resolveCommit(repository, originDevelopRef);
 }
 
 function conflictsWithBranchCreation(repository: string, localRef: string, candidate: string) {

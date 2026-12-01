@@ -234,6 +234,44 @@ test('첫 리뷰에서 가까운 기준 후보와 로컬 fe-develop ref가 없�
   });
 });
 
+test('첫 리뷰에서 origin/fe-develop만 갱신하고 다른 원격 추적 ref는 보존한다', () => {
+  const developOnlyFile = 'frontend/develop-only.txt';
+  const originDevelop = 'refs/remotes/origin/fe-develop';
+  const deletedTrackingRef = 'refs/remotes/origin/deleted-branch';
+  const unfetchedTrackingRef = 'refs/remotes/origin/unfetched-branch';
+  git(remote, 'branch', 'fe-develop');
+  git(remote, 'branch', 'deleted-branch');
+  git(local, 'fetch', 'origin');
+  git(remote, 'branch', '-d', 'deleted-branch');
+  git(remote, 'switch', 'fe-develop');
+  const baseSha = commitFiles(remote, 'Development change', {
+    [developOnlyFile]: 'development only\n',
+  });
+  git(remote, 'branch', 'unfetched-branch');
+  git(local, 'fetch', remote, 'refs/heads/fe-develop');
+  git(local, 'switch', '-c', 'fe-develop', 'FETCH_HEAD');
+  git(local, 'switch', '-c', 'feature/first');
+  const headSha = commitFiles(local, 'First feature change', { [frontendFile]: 'feature only\n' });
+  git(local, 'config', '--local', 'fetch.prune', 'true');
+
+  expect(git(local, 'rev-parse', originDevelop).trim()).toBe(initialSha);
+  expect(git(local, 'rev-parse', 'refs/heads/fe-develop').trim()).toBe(baseSha);
+
+  const scope = getReviewScope(commandDirectory);
+
+  expect(scope).toEqual({
+    baseSha,
+    headSha,
+    diff: git(local, 'diff', baseSha, headSha, '--', 'frontend/'),
+    originBranchExists: false,
+    baseInference: 'no-candidate',
+  });
+  expect(scope.diff).not.toContain(developOnlyFile);
+  expect(git(local, 'rev-parse', originDevelop).trim()).toBe(baseSha);
+  expect(git(local, 'rev-parse', deletedTrackingRef).trim()).toBe(initialSha);
+  expect(git(local, 'for-each-ref', '--format=%(refname)', unfetchedTrackingRef)).toBe('');
+});
+
 test('원격 브랜치가 앞서면 리뷰 범위를 반환하지 않는다', async () => {
   const remoteSha = commitFiles(remote, 'Advance remote', { [frontendFile]: 'remote change\n' });
 
