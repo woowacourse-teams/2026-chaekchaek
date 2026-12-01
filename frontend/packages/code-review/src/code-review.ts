@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { env } from 'node:process';
@@ -13,7 +13,7 @@ export type CodeReview = {
 
 const schemaPath = fileURLToPath(new URL('./code-review.schema.json', import.meta.url));
 
-export function reviewCode(repository: string, scope: ReviewScope): unknown {
+export async function reviewCode(repository: string, scope: ReviewScope): Promise<unknown> {
   if (!scope.diff.trim()) {
     return { inlineComments: [], overallComment: null };
   }
@@ -40,28 +40,39 @@ export function reviewCode(repository: string, scope: ReviewScope): unknown {
     '</diff>',
   ].join('\n');
 
-  const response = execFileSync(
-    'codex',
-    [
-      'exec',
-      '--sandbox',
-      'read-only',
-      '--config',
-      'approval_policy="never"',
-      '--ephemeral',
-      '--output-schema',
-      schemaPath,
-      '-',
-    ],
-    {
-      cwd: repository,
-      input: prompt,
-      encoding: 'utf8',
-      maxBuffer: Infinity,
-      stdio: 'pipe',
-      env: { ...env, GITHUB_TOKEN: undefined, GH_TOKEN: undefined },
-    },
-  );
+  const response = await new Promise<string>((resolve, reject) => {
+    let inputError: Error | undefined;
+    const child = execFile(
+      'codex',
+      [
+        'exec',
+        '--sandbox',
+        'read-only',
+        '--config',
+        'approval_policy="never"',
+        '--ephemeral',
+        '--output-schema',
+        schemaPath,
+        '-',
+      ],
+      {
+        cwd: repository,
+        encoding: 'utf8',
+        maxBuffer: Infinity,
+        env: { ...env, GITHUB_TOKEN: undefined, GH_TOKEN: undefined },
+      },
+      (error, stdout) => {
+        const failure = error ?? inputError;
+        if (failure) reject(failure);
+        else resolve(stdout);
+      },
+    );
+
+    child.stdin?.once('error', (error) => {
+      inputError = error;
+    });
+    child.stdin?.end(prompt);
+  });
 
   try {
     return JSON.parse(response) as unknown;
