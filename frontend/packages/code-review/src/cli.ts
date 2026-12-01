@@ -50,13 +50,16 @@ try {
   const comments = prepareReviewComments(repository, scope, review);
   const publication = await prepareReviewPublication(repository, comments);
   reportProgress('Git 푸시 단계');
-  pushReviewScope(repository, scope, branch);
-  pushCompleted = true;
-  const published = publication
-    ? await runWithProgress(`GitHub에 댓글 ${comments.length}개 기록 중`, () =>
-        publication.publish(),
-      )
-    : [];
+  pushCompleted = pushReviewScope(repository, scope, branch);
+  if (publication && !pushCompleted) {
+    reportProgress('원격 브랜치에 리뷰한 커밋이 이미 있어 댓글 게시를 생략합니다.');
+  }
+  const published =
+    pushCompleted && publication
+      ? await runWithProgress(`GitHub에 댓글 ${comments.length}개 기록 중`, () =>
+          publication.publish(),
+        )
+      : [];
   reportProgress('리뷰 작업 완료');
   process.stdout.write(`${JSON.stringify(published, null, 2)}\n`);
 } catch (error) {

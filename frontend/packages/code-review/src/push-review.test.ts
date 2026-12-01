@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { env, execPath } from 'node:process';
@@ -43,7 +43,7 @@ function commitFrontend(cwd: string, message: string, value: number) {
   return commit(cwd, message);
 }
 
-function reviewLocalCommit(baseSha: string) {
+function reviewLocalCommit(baseSha: string, { publishSameHeadConcurrently = false } = {}) {
   writeFileSync(join(local, 'frontend/AGENTS.md'), '# Code Review\n');
   git(local, 'add', '--', 'frontend/AGENTS.md');
   const headSha = commitFrontend(local, 'Reviewed frontend change', 2);
@@ -70,10 +70,16 @@ if (!prompt.includes('baseSha: ${baseSha}\\n') || !prompt.includes('+export cons
   );
 
   const ssh = join(bin, 'ssh');
+  const concurrentPush = publishSameHeadConcurrently
+    ? `execFileSync('git', ['fetch', '--no-tags', ${JSON.stringify(local)}, ${JSON.stringify(`${headSha}:${reviewedRef}`)}], {
+  cwd: ${JSON.stringify(origin)}, stdio: 'pipe',
+});`
+    : '';
   writeFileSync(
     ssh,
     `#!/usr/bin/env node
-const { spawnSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
+${concurrentPush}
 const result = spawnSync('git', ['receive-pack', ${JSON.stringify(origin)}], { stdio: 'inherit' });
 process.exitCode = result.status ?? 1;
 `,
@@ -221,6 +227,22 @@ test('CLI가 삭제된 origin 브랜치를 리뷰하고 복원한 뒤 댓글을 
   ]);
   expect(git(origin, 'rev-parse', branchRef)).toBe(headSha);
   expectPublishedReview(publication, headSha);
+});
+
+test('리뷰 중 동일한 커밋으로 원격 브랜치가 복원되면 댓글을 중복 게시하지 않는다', () => {
+  const baseSha = git(local, 'rev-parse', `refs/remotes/origin/${branch}`);
+  git(origin, 'update-ref', '-d', branchRef);
+
+  const { headSha, result, publication, prompt } = reviewLocalCommit(baseSha, {
+    publishSameHeadConcurrently: true,
+  });
+
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stderr).toContain('댓글 게시를 생략');
+  expect(JSON.parse(result.stdout)).toEqual([]);
+  expect(git(origin, 'rev-parse', branchRef)).toBe(headSha);
+  expect(existsSync(prompt)).toBe(true);
+  expect(existsSync(publication)).toBe(false);
 });
 
 test('삭제됐던 원격 브랜치가 리뷰 도중 다시 생기면 덮어쓰지 않는다', () => {
