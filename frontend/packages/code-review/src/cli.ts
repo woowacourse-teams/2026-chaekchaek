@@ -48,7 +48,7 @@ try {
   const review = await runWithProgress(reviewMessage, () => reviewCode(repository, scope));
   reportProgress('리뷰 결과 검증 중');
   const comments = prepareReviewComments(repository, scope, review);
-  const publication = prepareReviewPublication(repository, comments);
+  const publication = await prepareReviewPublication(repository, comments);
   reportProgress('Git 푸시 단계');
   pushReviewScope(repository, scope, branch);
   pushCompleted = true;

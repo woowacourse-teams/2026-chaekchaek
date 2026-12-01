@@ -1,9 +1,15 @@
+import { execFile, type ExecFileOptions } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { env } from 'node:process';
 import { parseEnv } from 'node:util';
 
 import type { GitHubCommitComment } from './review-result.ts';
 import { git } from './review-scope.ts';
+
+type SendComment = (endpoint: string, body: string) => Promise<void>;
+
+const apiVersion = '2026-03-10';
+const accept = 'application/vnd.github+json';
 
 function readGitHubToken() {
   const configuredToken = env.GITHUB_TOKEN?.trim();
@@ -18,7 +24,7 @@ function readGitHubToken() {
   }
 }
 
-function getGitHubCommitsUrl(originUrl: string) {
+function getGitHubCommitsPath(originUrl: string) {
   const url = URL.parse(originUrl.replace(/^git@github\.com:/i, 'ssh://git@github.com/'));
   const path = url?.pathname.replace(/\/$/, '').replace(/\.git$/i, '');
   if (
@@ -31,20 +37,34 @@ function getGitHubCommitsUrl(originUrl: string) {
     throw new Error('리뷰를 기록하려면 origin의 푸시 URL이 GitHub 저장소를 가리켜야 합니다.');
   }
 
-  return `https://api.github.com/repos${path}/commits`;
+  return `repos${path}/commits`;
 }
 
-async function postCommitComment(commitsUrl: string, comment: GitHubCommitComment, token: string) {
-  const { commitSha, body, path, position } = comment;
-  const response = await fetch(`${commitsUrl}/${encodeURIComponent(commitSha)}/comments`, {
+function runGitHubCli(args: string[], options: ExecFileOptions, body?: string) {
+  return new Promise<void>((resolve, reject) => {
+    let inputError: Error | undefined;
+    const child = execFile('gh', args, options, (error) => {
+      const failure = error ?? inputError;
+      if (failure) reject(failure);
+      else resolve();
+    });
+    child.stdin?.once('error', (error) => {
+      inputError = error;
+    });
+    child.stdin?.end(body);
+  });
+}
+
+async function postWithToken(endpoint: string, body: string, token: string) {
+  const response = await fetch(`https://api.github.com/${endpoint}`, {
     method: 'POST',
     headers: {
-      Accept: 'application/vnd.github+json',
+      Accept: accept,
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
-      'X-GitHub-Api-Version': '2026-03-10',
+      'X-GitHub-Api-Version': apiVersion,
     },
-    body: JSON.stringify({ body, path, position }),
+    body,
   });
   await response.body?.cancel().catch(() => undefined);
 
@@ -53,43 +73,91 @@ async function postCommitComment(commitsUrl: string, comment: GitHubCommitCommen
   }
 }
 
+async function getCommentSender(repository: string): Promise<SendComment> {
+  const options = {
+    cwd: repository,
+    env: {
+      ...env,
+      GH_TOKEN: undefined,
+      GITHUB_TOKEN: undefined,
+      GH_PROMPT_DISABLED: '1',
+    },
+  };
+  const loggedIn = await runGitHubCli(['auth', 'status', '--hostname', 'github.com', '--active'], {
+    ...options,
+    timeout: 10_000,
+  }).then(
+    () => true,
+    () => false,
+  );
+
+  if (loggedIn) {
+    return (endpoint, body) =>
+      runGitHubCli(
+        [
+          'api',
+          '--hostname',
+          'github.com',
+          '--method',
+          'POST',
+          '--header',
+          `Accept: ${accept}`,
+          '--header',
+          'Content-Type: application/json',
+          '--header',
+          `X-GitHub-Api-Version: ${apiVersion}`,
+          '--input',
+          '-',
+          '--silent',
+          endpoint,
+        ],
+        options,
+        body,
+      );
+  }
+
+  const token = readGitHubToken();
+  if (!token) {
+    throw new Error(
+      'GitHub 리뷰 댓글을 기록하려면 gh auth login을 실행하거나 code-review의 .env 또는 환경 변수에 GITHUB_TOKEN을 설정해야 합니다.',
+    );
+  }
+  return (endpoint, body) => postWithToken(endpoint, body, token);
+}
+
 async function publishReviewComments(
-  commitsUrl: string,
+  commitsPath: string,
   comments: readonly GitHubCommitComment[],
-  token: string,
+  send: SendComment,
 ) {
   let publishedCount = 0;
 
   // eslint-disable-next-line no-restricted-syntax -- Post in order and stop at the first failure.
   for (const comment of comments) {
+    const { commitSha, body, path, position } = comment;
+    const endpoint = `${commitsPath}/${encodeURIComponent(commitSha)}/comments`;
     try {
       // eslint-disable-next-line no-await-in-loop -- Wait for confirmation before posting the next comment.
-      await postCommitComment(commitsUrl, comment, token);
+      await send(endpoint, JSON.stringify({ body, path, position }));
       publishedCount += 1;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `GitHub 리뷰 댓글 ${publishedCount}/${comments.length}개 기록 완료. ${comment.commitSha} 댓글 기록 실패 (${message})`,
+        `GitHub 리뷰 댓글 ${publishedCount}/${comments.length}개 기록 완료. ${commitSha} 댓글 기록 실패 (${message})`,
         { cause: error },
       );
     }
   }
 }
 
-export default function prepareReviewPublication(
+export default async function prepareReviewPublication(
   repository: string,
   comments: readonly GitHubCommitComment[],
 ) {
   if (comments.length === 0) return null;
 
-  const token = readGitHubToken();
-  if (!token) {
-    throw new Error(
-      'GitHub 리뷰 댓글을 기록하려면 code-review의 .env 또는 환경 변수에 GITHUB_TOKEN을 설정해야 합니다.',
-    );
-  }
-
+  const send = await getCommentSender(repository);
   const originUrl = git(repository, 'remote', 'get-url', '--push', 'origin').trim();
-  const commitsUrl = getGitHubCommitsUrl(originUrl);
-  return { publish: () => publishReviewComments(commitsUrl, comments, token) };
+  const commitsPath = getGitHubCommitsPath(originUrl);
+  return { publish: () => publishReviewComments(commitsPath, comments, send) };
 }

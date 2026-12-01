@@ -53,7 +53,6 @@ function reviewLocalCommit(baseSha: string) {
   const response = JSON.stringify({ inlineComments: [], overallComment });
   const prompt = join(fixture, 'codex-prompt.txt');
   const bin = join(fixture, 'bin');
-  mkdirSync(bin);
   writeFileSync(
     join(bin, 'codex'),
     `#!/usr/bin/env node
@@ -109,7 +108,6 @@ globalThis.fetch = async (url, options) => {
     encoding: 'utf8',
     env: {
       ...env,
-      PATH: `${bin}${delimiter}${env.PATH ?? ''}`,
       GITHUB_TOKEN: 'fixture-token',
       GIT_ALLOW_PROTOCOL: 'file:ssh',
       GIT_SSH: ssh,
@@ -137,6 +135,10 @@ beforeEach(() => {
   vi.stubEnv('GIT_CONFIG_GLOBAL', devNull);
 
   fixture = mkdtempSync(join(tmpdir(), 'code-review-push-'));
+  const bin = join(fixture, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  vi.stubEnv('PATH', `${bin}${delimiter}${env.PATH ?? ''}`);
   origin = join(fixture, 'origin.git');
   local = join(fixture, 'local');
   git(fixture, 'init', '--bare', '--template=', `--initial-branch=${branch}`, origin);
