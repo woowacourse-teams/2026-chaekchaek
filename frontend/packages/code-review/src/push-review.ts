@@ -6,11 +6,13 @@ import {
   type ReviewScope,
 } from './review-scope.ts';
 
-export type ReviewPushScope = Pick<ReviewScope, 'baseSha' | 'headSha'>;
+export type ReviewPushScope = Pick<ReviewScope, 'baseSha' | 'headSha'> & {
+  originBranchExists?: boolean;
+};
 
 export function pushReviewScope(
   repository: string,
-  { baseSha, headSha }: ReviewPushScope,
+  { baseSha, headSha, originBranchExists = true }: ReviewPushScope,
   branch = getCurrentBranch(repository),
 ) {
   const branchRef = `refs/heads/${branch}`;
@@ -18,17 +20,18 @@ export function pushReviewScope(
     throw new Error(`푸시하려면 ${branch} 브랜치가 origin/${branch}를 추적해야 합니다.`);
   }
 
-  if (headSha === baseSha) return;
+  if (originBranchExists && headSha === baseSha) return;
 
-  // A lease plus the ancestry check updates exactly the reviewed fast-forward range.
   assertFastForward(repository, baseSha, headSha);
+  // An empty lease allows creation only while the reviewed branch is still absent.
+  const expectedRemoteSha = originBranchExists ? baseSha : '';
   git(
     repository,
     'push',
     '--no-mirror',
     '--no-follow-tags',
     '--recurse-submodules=no',
-    `--force-with-lease=${branchRef}:${baseSha}`,
+    `--force-with-lease=${branchRef}:${expectedRemoteSha}`,
     '--',
     'origin',
     `${headSha}:${branchRef}`,

@@ -6,6 +6,14 @@ export type ReviewScope = {
   diff: string;
 };
 
+type ReviewBase = {
+  baseSha: string;
+  baseInference?: 'unique-candidate' | 'no-candidate' | 'ambiguous-candidates';
+};
+
+const developRef = 'refs/heads/fe-develop';
+const originDevelopRef = 'refs/remotes/origin/fe-develop';
+
 export const standardDiffOptions = [
   '--no-color',
   '--no-ext-diff',
@@ -25,6 +33,7 @@ function fetchOriginBranch(repository: string, localRef: string, originRef: stri
       'fetch',
       '--no-tags',
       '--no-recurse-submodules',
+      '--no-prune',
       '--refmap=',
       '--',
       'origin',
@@ -66,11 +75,15 @@ export function getCurrentBranch(repository: string) {
   return branch;
 }
 
+function isGitExitOne(error: unknown) {
+  return error instanceof Error && 'status' in error && error.status === 1;
+}
+
 export function assertFastForward(repository: string, baseSha: string, headSha: string) {
   try {
     git(repository, '--no-replace-objects', 'merge-base', '--is-ancestor', baseSha, headSha);
   } catch (error) {
-    if (error instanceof Error && 'status' in error && error.status === 1) {
+    if (isGitExitOne(error)) {
       throw new Error(
         '원격 브랜치가 앞서거나 로컬 브랜치와 이력이 갈라져 리뷰 범위를 특정할 수 없습니다.',
       );
@@ -79,7 +92,104 @@ export function assertFastForward(repository: string, baseSha: string, headSha: 
   }
 }
 
-export function getReviewScope(cwd: string, branch = getCurrentBranch(cwd)): ReviewScope {
+function resolveCommit(repository: string, ref: string) {
+  try {
+    return git(repository, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`).trim();
+  } catch (error) {
+    if (isGitExitOne(error)) return undefined;
+    throw error;
+  }
+}
+
+function findMergeBases(repository: string, headSha: string, otherSha: string) {
+  try {
+    return git(repository, '--no-replace-objects', 'merge-base', '--all', headSha, otherSha)
+      .trim()
+      .split('\n');
+  } catch (error) {
+    if (isGitExitOne(error)) return [];
+    throw error;
+  }
+}
+
+function resolveDevelopCommit(repository: string, localRef: string) {
+  const cached = resolveCommit(repository, originDevelopRef);
+  if (cached) return cached;
+
+  const local = localRef === developRef ? undefined : resolveCommit(repository, developRef);
+  if (local) return local;
+
+  if (localRef !== developRef && fetchOriginBranch(repository, developRef, originDevelopRef)) {
+    return resolveCommit(repository, originDevelopRef);
+  }
+
+  return undefined;
+}
+
+function conflictsWithBranchCreation(repository: string, localRef: string, candidate: string) {
+  const reflog = git(repository, 'reflog', 'show', '--format=%H%x00%gs', localRef, '--');
+  const [creationSha, subject] = reflog.trimEnd().split('\n').at(-1)?.split('\0') ?? [];
+  if (!creationSha || !subject?.startsWith('branch: Created from ') || creationSha === candidate) {
+    return false;
+  }
+  return !findMergeBases(repository, creationSha, candidate).includes(candidate);
+}
+
+function inferReviewBase(
+  repository: string,
+  localRef: string,
+  originRef: string,
+  headSha: string,
+): ReviewBase {
+  const developSha = resolveDevelopCommit(repository, localRef);
+  const [developBase, anotherDevelopBase] = developSha
+    ? findMergeBases(repository, headSha, developSha)
+    : [];
+  if (!developBase || anotherDevelopBase) {
+    throw new Error(
+      'fe-develop과의 공통 조상을 하나로 정할 수 없어 리뷰 범위를 특정할 수 없습니다.',
+    );
+  }
+  if (developBase === headSha) return { baseSha: developBase, baseInference: 'no-candidate' };
+
+  const refs = git(
+    repository,
+    '--no-replace-objects',
+    'for-each-ref',
+    `--contains=${developBase}`,
+    '--format=%(refname)%00%(objectname)%00%(symref)',
+    '--',
+    'refs/heads/',
+    'refs/remotes/origin/',
+  );
+  const excluded = new Set([localRef, originRef, developRef, originDevelopRef]);
+  const tips = new Set<string>();
+  refs.split('\n').forEach((entry) => {
+    const [ref, sha, symbolicRef] = entry.split('\0');
+    if (ref && sha && !symbolicRef && !excluded.has(ref)) tips.add(sha);
+  });
+
+  const candidates = new Set<string>();
+  const isAmbiguous = [...tips].some((tip) => {
+    const [mergeBase, anotherMergeBase] = findMergeBases(repository, headSha, tip);
+    if (anotherMergeBase) return true;
+    if (mergeBase && mergeBase !== developBase) candidates.add(mergeBase);
+    return candidates.size > 1 || candidates.has(headSha);
+  });
+  if (isAmbiguous) return { baseSha: developBase, baseInference: 'ambiguous-candidates' };
+
+  const [candidate] = candidates;
+  if (!candidate) return { baseSha: developBase, baseInference: 'no-candidate' };
+  if (conflictsWithBranchCreation(repository, localRef, candidate)) {
+    return { baseSha: developBase, baseInference: 'ambiguous-candidates' };
+  }
+  return { baseSha: candidate, baseInference: 'unique-candidate' };
+}
+
+export function getReviewScope(
+  cwd: string,
+  branch = getCurrentBranch(cwd),
+): ReviewScope & ReviewBase & { originBranchExists: boolean } {
   const repository = getRepositoryRoot(cwd);
   const localRef = `refs/heads/${branch}`;
   const headSha = git(repository, 'rev-parse', '--verify', localRef).trim();
@@ -88,13 +198,17 @@ export function getReviewScope(cwd: string, branch = getCurrentBranch(cwd)): Rev
   git(repository, 'remote', 'get-url', 'origin');
   const originBranchExists = fetchOriginBranch(repository, localRef, originRef);
   configureOriginTracking(repository, branch, localRef);
-  if (!originBranchExists) {
-    throw new Error(`origin/${branch} 브랜치가 아직 없어 리뷰 범위를 특정할 수 없습니다.`);
-  }
 
-  const baseSha = git(repository, 'rev-parse', '--verify', originRef).trim();
+  const originBase = resolveCommit(repository, originRef);
+  if (originBranchExists && !originBase) {
+    throw new Error(`origin/${branch}의 커밋을 확인할 수 없어 리뷰 범위를 특정할 수 없습니다.`);
+  }
+  const base: ReviewBase = originBase
+    ? { baseSha: originBase }
+    : inferReviewBase(repository, localRef, originRef, headSha);
+  const { baseSha } = base;
   assertFastForward(repository, baseSha, headSha);
 
   const diff = git(repository, 'diff', ...standardDiffOptions, baseSha, headSha, '--', 'frontend/');
-  return { baseSha, headSha, diff };
+  return { ...base, headSha, diff, originBranchExists };
 }

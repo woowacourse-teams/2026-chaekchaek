@@ -86,6 +86,7 @@ test('다른 원격의 추적 설정을 바꾸고 최신 origin 기준으로 fro
     baseSha,
     headSha,
     diff: git(local, 'diff', baseSha, headSha, '--', 'frontend/'),
+    originBranchExists: true,
   });
   expect(scope.diff).toContain('+first local line');
   expect(scope.diff).toContain('+final local line');
@@ -106,10 +107,32 @@ test('추적 설정이 없으면 같은 이름의 origin 브랜치를 추적하�
     baseSha: initialSha,
     headSha,
     diff: git(local, 'diff', initialSha, headSha, '--', 'frontend/'),
+    originBranchExists: true,
   });
   expect(git(local, 'rev-parse', '--symbolic-full-name', '@{upstream}').trim()).toBe(
     `refs/remotes/origin/${remoteBranch}`,
   );
+});
+
+test('origin 브랜치가 삭제됐으면 남아 있는 원격 추적 ref를 기준으로 리뷰 범위를 반환한다', async () => {
+  const originRef = `refs/remotes/origin/${remoteBranch}`;
+  git(remote, 'switch', '-c', 'remaining-branch');
+  git(remote, 'branch', '-d', remoteBranch);
+  git(local, 'config', '--local', 'fetch.prune', 'true');
+  const headSha = commitFiles(local, 'Local frontend change', { [frontendFile]: 'local change\n' });
+
+  expect(git(remote, 'for-each-ref', '--format=%(refname)', `refs/heads/${remoteBranch}`)).toBe('');
+  expect(git(local, 'rev-parse', originRef).trim()).toBe(initialSha);
+
+  const scope = await getReviewScope(commandDirectory);
+
+  expect(scope).toEqual({
+    baseSha: initialSha,
+    headSha,
+    diff: git(local, 'diff', initialSha, headSha, '--', 'frontend/'),
+    originBranchExists: false,
+  });
+  expect(git(local, 'rev-parse', originRef).trim()).toBe(initialSha);
 });
 
 test('같은 이름의 origin 브랜치가 없으면 추적 설정을 남기고 리뷰 범위를 특정하지 못한다', async () => {
@@ -123,6 +146,92 @@ test('같은 이름의 origin 브랜치가 없으면 추적 설정을 남기고 
   expect(git(local, 'config', '--get', `branch.${localBranch}.remote`).trim()).toBe('origin');
   expect(git(local, 'config', '--get', `branch.${localBranch}.merge`).trim()).toBe(branchRef);
   expect(git(remote, 'for-each-ref', '--format=%(refname)', branchRef).trim()).toBe('');
+});
+
+test('첫 리뷰에서 더 가까운 기준 커밋이 하나면 그 커밋 이후의 변경을 반환한다', () => {
+  git(remote, 'branch', 'fe-develop');
+  git(local, 'fetch', 'origin', 'refs/heads/fe-develop');
+  git(local, 'switch', '-c', 'feature/a');
+  const baseSha = commitFiles(local, 'Parent feature', { [frontendFile]: 'feature A\n' });
+  git(local, 'push', 'origin', 'feature/a');
+  git(local, 'switch', '-c', 'feature/b');
+  const headSha = commitFiles(local, 'Child feature', {
+    [frontendFile]: 'feature A\nfeature B\n',
+  });
+
+  expect(getReviewScope(commandDirectory)).toEqual({
+    baseSha,
+    headSha,
+    diff: git(local, 'diff', baseSha, headSha, '--', 'frontend/'),
+    originBranchExists: false,
+    baseInference: 'unique-candidate',
+  });
+});
+
+test('첫 리뷰에서 기준 커밋 후보가 여러 개면 fe-develop 공통 조상 이후의 변경을 모두 반환한다', () => {
+  git(local, 'branch', 'fe-develop');
+  git(local, 'switch', '-c', 'feature/a');
+  commitFiles(local, 'First feature', { [frontendFile]: 'feature A\n' });
+  git(local, 'push', 'origin', 'feature/a');
+  git(local, 'switch', '-c', 'feature/b');
+  git(local, 'branch', '-d', 'feature/a');
+  commitFiles(local, 'Second feature', { [frontendFile]: 'feature A\nfeature B\n' });
+  git(local, 'switch', '-c', 'feature/c');
+  const headSha = commitFiles(local, 'Third feature', {
+    [frontendFile]: 'feature A\nfeature B\nfeature C\n',
+  });
+
+  const scope = getReviewScope(commandDirectory);
+
+  expect(scope).toEqual({
+    baseSha: initialSha,
+    headSha,
+    diff: git(local, 'diff', initialSha, headSha, '--', 'frontend/'),
+    originBranchExists: false,
+    baseInference: 'ambiguous-candidates',
+  });
+  expect(scope.diff).toContain('+feature B');
+});
+
+test('유일한 후보가 현재 브랜치 생성 이후의 커밋이면 첫 리뷰에서 fe-develop을 기준으로 삼는다', () => {
+  git(local, 'branch', 'fe-develop');
+  git(local, 'switch', '-c', 'feature/b');
+  commitFiles(local, 'First local change', { [frontendFile]: 'first feature change\n' });
+  git(local, 'branch', 'feature/c');
+  const headSha = commitFiles(local, 'Second local change', {
+    [frontendFile]: 'first feature change\nsecond feature change\n',
+  });
+
+  const scope = getReviewScope(commandDirectory);
+
+  expect(scope).toEqual({
+    baseSha: initialSha,
+    headSha,
+    diff: git(local, 'diff', initialSha, headSha, '--', 'frontend/'),
+    originBranchExists: false,
+    baseInference: 'ambiguous-candidates',
+  });
+  expect(scope.diff).toContain('+first feature change');
+});
+
+test('첫 리뷰에서 가까운 기준 후보와 로컬 fe-develop ref가 없으면 origin의 fe-develop을 조회한다', () => {
+  git(remote, 'switch', '-c', 'fe-develop');
+  const baseSha = commitFiles(remote, 'Development baseline', {
+    [frontendFile]: 'development baseline\n',
+  });
+  git(local, 'fetch', remote, 'refs/heads/fe-develop');
+  git(local, 'switch', '-c', 'feature/first', 'FETCH_HEAD');
+  const headSha = commitFiles(local, 'First local feature', {
+    [frontendFile]: 'development baseline\nfirst feature\n',
+  });
+
+  expect(getReviewScope(commandDirectory)).toEqual({
+    baseSha,
+    headSha,
+    diff: git(local, 'diff', baseSha, headSha, '--', 'frontend/'),
+    originBranchExists: false,
+    baseInference: 'no-candidate',
+  });
 });
 
 test('원격 브랜치가 앞서면 리뷰 범위를 반환하지 않는다', async () => {
