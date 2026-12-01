@@ -5,7 +5,8 @@ import { git, standardDiffOptions, type ReviewScope } from './review-scope.ts';
 type Finding = CodeReview['inlineComments'][number];
 
 export type GitHubCommitComment = { commitSha: string; body: string } & (
-  { path: string; position: number } | { path?: never; position?: never }
+  | { path: string; line: number; position: number }
+  | { path?: never; line?: never; position?: never }
 );
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -137,7 +138,7 @@ function prepareFindingComments(
       throw new Error(`${location}에 대응하는 변경 커밋 diff 위치를 확인할 수 없습니다.`);
     }
 
-    return { commitSha, path, position: commitLine.position, body: finding.body };
+    return { commitSha, path, line, position: commitLine.position, body: finding.body };
   });
 }
 

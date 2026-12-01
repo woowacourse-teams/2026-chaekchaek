@@ -14,7 +14,8 @@ vi.mock('node:fs', () => ({ readFileSync: vi.fn() }));
 vi.mock('./review-scope.ts', () => ({ git: vi.fn() }));
 
 const repository = '/fixture/repository';
-const originUrl = 'https://github.com/example-team/example-repo.git';
+const repositoryUrl = 'https://github.com/example-team/example-repo';
+const originUrl = `${repositoryUrl}.git`;
 const commitsUrl = 'https://api.github.com/repos/example-team/example-repo/commits';
 const token = 'fixture-github-token';
 const tokenFile = new URL('../.env', import.meta.url);
@@ -22,19 +23,22 @@ const inline = {
   commitSha: 'a'.repeat(40),
   body: '이 변경의 호출부를 확인해 주세요.',
   path: 'frontend/example.ts',
+  line: 11,
   position: 7,
 } satisfies GitHubCommitComment;
 const overall = {
   commitSha: 'b'.repeat(40),
   body: '전체 변경에서 책임 분리를 확인해 주세요.',
 } satisfies GitHubCommitComment;
+const inlineUrl = `${repositoryUrl}/commit/${inline.commitSha}#commitcomment-123`;
+const overallUrl = `${repositoryUrl}/commit/${overall.commitSha}#commitcomment-124`;
 
 const fetchMock = vi.fn<typeof fetch>();
 const ghMock = vi.mocked(execFile);
 const gitMock = vi.mocked(git);
 const readFileMock = vi.mocked(readFileSync);
 
-function mockSavedGhAuth(postError: Error | null = null) {
+function mockSavedGhAuth(postOutput: readonly string[], postError: Error | null = null) {
   const payloads: string[] = [];
   ghMock.mockImplementation((_command, args, _options, callback) => {
     if (args?.[0] === 'auth') {
@@ -50,8 +54,9 @@ function mockSavedGhAuth(postError: Error | null = null) {
       },
     });
     stdin.once('finish', () => {
+      const stdout = postOutput[payloads.length] ?? '';
       payloads.push(payload);
-      callback?.(postError, '', '');
+      callback?.(postError, stdout, '');
     });
     return { stdin } as ChildProcess;
   });
@@ -79,7 +84,9 @@ afterEach(() => {
 });
 
 test('인라인 지적은 변경 커밋의 diff 위치에 게시하고 전반 의견은 마지막 커밋에 게시한다', async () => {
-  fetchMock.mockImplementation(async () => Response.json({ id: 123 }, { status: 201 }));
+  fetchMock
+    .mockResolvedValueOnce(Response.json({ html_url: inlineUrl }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json({ html_url: overallUrl }, { status: 201 }));
 
   const publication = await prepareReviewPublication(repository, [inline, overall]);
 
@@ -93,7 +100,10 @@ test('인라인 지적은 변경 커밋의 diff 위치에 게시하고 전반 �
   );
   expect(fetchMock).not.toHaveBeenCalled();
 
-  await publication?.publish();
+  await expect(publication?.publish()).resolves.toEqual([
+    { ...inline, htmlUrl: inlineUrl },
+    { ...overall, htmlUrl: overallUrl },
+  ]);
 
   expect(readFileMock).not.toHaveBeenCalled();
   expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -117,6 +127,17 @@ test('인라인 지적은 변경 커밋의 diff 위치에 게시하고 전반 �
     (request) => request.url === `${commitsUrl}/${overall.commitSha}/comments`,
   );
   await expect(overallRequest?.json()).resolves.toEqual({ body: overall.body });
+});
+
+test('게시 응답에 링크가 없거나 유효하지 않아도 댓글을 재시도하지 않는다', async () => {
+  fetchMock
+    .mockResolvedValueOnce(Response.json({ id: 123 }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json({ html_url: 'invalid-url' }, { status: 201 }));
+
+  const publication = await prepareReviewPublication(repository, [inline, overall]);
+
+  await expect(publication?.publish()).resolves.toEqual([inline, overall]);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
 test('기록할 댓글이 없으면 gh 인증, 토큰, 원격 설정을 확인하지 않는다', async () => {
@@ -191,7 +212,7 @@ test('GitHub가 기록 요청을 거절하면 HTTP 상태를 포함한 오류를
 
 test('저장된 gh 인증을 우선 사용하고 커밋별 댓글 JSON을 gh api의 표준 입력으로 보낸다', async () => {
   vi.stubEnv('GH_TOKEN', 'fixture-gh-token');
-  const payloads = mockSavedGhAuth();
+  const payloads = mockSavedGhAuth([`${inlineUrl}\n`, `${overallUrl}\n`]);
 
   const publication = await prepareReviewPublication(repository, [inline, overall]);
 
@@ -204,7 +225,10 @@ test('저장된 gh 인증을 우선 사용하고 커밋별 댓글 JSON을 gh api
     '--active',
   ]);
 
-  await publication?.publish();
+  await expect(publication?.publish()).resolves.toEqual([
+    { ...inline, htmlUrl: inlineUrl },
+    { ...overall, htmlUrl: overallUrl },
+  ]);
 
   expect(ghMock).toHaveBeenCalledTimes(3);
   ghMock.mock.calls.forEach(([command, , options]) => {
@@ -224,9 +248,12 @@ test('저장된 gh 인증을 우선 사용하고 커밋별 댓글 JSON을 gh api
         'POST',
         '--input',
         '-',
+        '--jq',
+        '.html_url',
         `repos/example-team/example-repo/commits/${comment.commitSha}/comments`,
       ]),
     );
+    expect(posts[index]?.[1]).not.toContain('--silent');
   });
   expect(payloads.map((payload) => JSON.parse(payload) as unknown)).toEqual([
     { body: inline.body, path: inline.path, position: inline.position },
@@ -237,7 +264,7 @@ test('저장된 gh 인증을 우선 사용하고 커밋별 댓글 JSON을 gh api
 });
 
 test('gh의 게시 요청이 실패하면 다음 댓글과 토큰을 사용한 재시도를 건너뛴다', async () => {
-  mockSavedGhAuth(new Error('gh comment POST failed'));
+  mockSavedGhAuth([], new Error('gh comment POST failed'));
 
   const publication = await prepareReviewPublication(repository, [inline, overall]);
 

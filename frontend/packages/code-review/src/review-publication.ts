@@ -6,7 +6,8 @@ import { parseEnv } from 'node:util';
 import type { GitHubCommitComment } from './review-result.ts';
 import { git } from './review-scope.ts';
 
-type SendComment = (endpoint: string, body: string) => Promise<void>;
+type SendComment = (endpoint: string, body: string) => Promise<string | undefined>;
+type PublishedComment = GitHubCommitComment & { htmlUrl?: string };
 
 const apiVersion = '2026-03-10';
 const accept = 'application/vnd.github+json';
@@ -41,18 +42,25 @@ function getGitHubCommitsPath(originUrl: string) {
 }
 
 function runGitHubCli(args: string[], options: ExecFileOptions, body?: string) {
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<string>((resolve, reject) => {
     let inputError: Error | undefined;
-    const child = execFile('gh', args, options, (error) => {
+    const child = execFile('gh', args, { ...options, encoding: 'utf8' }, (error, stdout) => {
       const failure = error ?? inputError;
       if (failure) reject(failure);
-      else resolve();
+      else resolve(stdout);
     });
     child.stdin?.once('error', (error) => {
       inputError = error;
     });
     child.stdin?.end(body);
   });
+}
+
+function readCommentUrl(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+
+  const url = URL.parse(value.trim());
+  return url?.origin === 'https://github.com' ? url.href : undefined;
 }
 
 async function postWithToken(endpoint: string, body: string, token: string) {
@@ -66,11 +74,13 @@ async function postWithToken(endpoint: string, body: string, token: string) {
     },
     body,
   });
-  await response.body?.cancel().catch(() => undefined);
-
   if (response.status !== 201) {
+    await response.body?.cancel().catch(() => undefined);
     throw new Error(`GitHub가 댓글 기록을 거절했습니다 (HTTP ${response.status}).`);
   }
+
+  const comment = (await response.json().catch(() => null)) as { html_url?: unknown } | null;
+  return readCommentUrl(comment?.html_url);
 }
 
 async function getCommentSender(repository: string): Promise<SendComment> {
@@ -92,8 +102,8 @@ async function getCommentSender(repository: string): Promise<SendComment> {
   );
 
   if (loggedIn) {
-    return (endpoint, body) =>
-      runGitHubCli(
+    return async (endpoint, body) => {
+      const htmlUrl = await runGitHubCli(
         [
           'api',
           '--hostname',
@@ -108,12 +118,15 @@ async function getCommentSender(repository: string): Promise<SendComment> {
           `X-GitHub-Api-Version: ${apiVersion}`,
           '--input',
           '-',
-          '--silent',
+          '--jq',
+          '.html_url',
           endpoint,
         ],
         options,
         body,
       );
+      return readCommentUrl(htmlUrl);
+    };
   }
 
   const token = readGitHubToken();
@@ -130,7 +143,7 @@ async function publishReviewComments(
   comments: readonly GitHubCommitComment[],
   send: SendComment,
 ) {
-  let publishedCount = 0;
+  const published: PublishedComment[] = [];
 
   // eslint-disable-next-line no-restricted-syntax -- Post in order and stop at the first failure.
   for (const comment of comments) {
@@ -138,16 +151,17 @@ async function publishReviewComments(
     const endpoint = `${commitsPath}/${encodeURIComponent(commitSha)}/comments`;
     try {
       // eslint-disable-next-line no-await-in-loop -- Wait for confirmation before posting the next comment.
-      await send(endpoint, JSON.stringify({ body, path, position }));
-      publishedCount += 1;
+      const htmlUrl = await send(endpoint, JSON.stringify({ body, path, position }));
+      published.push(htmlUrl ? { ...comment, htmlUrl } : comment);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `GitHub 리뷰 댓글 ${publishedCount}/${comments.length}개 기록 완료. ${commitSha} 댓글 기록 실패 (${message})`,
+        `GitHub 리뷰 댓글 ${published.length}/${comments.length}개 기록 완료. ${commitSha} 댓글 기록 실패 (${message})`,
         { cause: error },
       );
     }
   }
+  return published;
 }
 
 export default async function prepareReviewPublication(

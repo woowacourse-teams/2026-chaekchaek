@@ -52,13 +52,13 @@ try {
   reportProgress('Git 푸시 단계');
   pushReviewScope(repository, scope, branch);
   pushCompleted = true;
-  if (publication) {
-    await runWithProgress(`GitHub에 댓글 ${comments.length}개 기록 중`, () =>
-      publication.publish(),
-    );
-  }
+  const published = publication
+    ? await runWithProgress(`GitHub에 댓글 ${comments.length}개 기록 중`, () =>
+        publication.publish(),
+      )
+    : [];
   reportProgress('리뷰 작업 완료');
-  process.stdout.write(`${JSON.stringify(comments, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(published, null, 2)}\n`);
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   const prefix = pushCompleted ? '푸시 완료. ' : '';

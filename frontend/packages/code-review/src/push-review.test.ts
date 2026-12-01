@@ -81,6 +81,7 @@ process.exitCode = result.status ?? 1;
   );
 
   const publication = join(fixture, 'publication.json');
+  const htmlUrl = `https://github.com/fixture/code-review/commit/${headSha}#commitcomment-123`;
   const mockGitHub = join(fixture, 'mock-github.mjs');
   writeFileSync(
     mockGitHub,
@@ -97,7 +98,7 @@ globalThis.fetch = async (url, options) => {
     body: await request.json(),
     remoteHead,
   }));
-  return new Response(null, { status: 201 });
+  return Response.json({ html_url: ${JSON.stringify(htmlUrl)} }, { status: 201 });
 };
 `,
   );
@@ -115,7 +116,7 @@ globalThis.fetch = async (url, options) => {
       GIT_SSH_VARIANT: 'simple',
     },
   });
-  return { headSha, result, publication, prompt };
+  return { headSha, result, publication, prompt, htmlUrl };
 }
 
 function expectPublishedReview(publication: string, headSha: string) {
@@ -212,10 +213,12 @@ test('CLI가 삭제된 origin 브랜치를 리뷰하고 복원한 뒤 댓글을 
   const baseSha = git(local, 'rev-parse', trackingRef);
   git(origin, 'update-ref', '-d', branchRef);
 
-  const { headSha, result, publication } = reviewLocalCommit(baseSha);
+  const { headSha, result, publication, htmlUrl } = reviewLocalCommit(baseSha);
 
   expect(result.status, result.stderr).toBe(0);
-  expect(JSON.parse(result.stdout)).toEqual([{ commitSha: headSha, body: overallComment }]);
+  expect(JSON.parse(result.stdout)).toEqual([
+    { commitSha: headSha, body: overallComment, htmlUrl },
+  ]);
   expect(git(origin, 'rev-parse', branchRef)).toBe(headSha);
   expectPublishedReview(publication, headSha);
 });
@@ -244,11 +247,13 @@ test('첫 리뷰는 상위 브랜치의 변경을 제외하고 새 브랜치의 
   const baseSha = commit(local, 'Parent feature change');
   git(local, 'switch', '-c', child);
 
-  const { headSha, result, publication, prompt } = reviewLocalCommit(baseSha);
+  const { headSha, result, publication, prompt, htmlUrl } = reviewLocalCommit(baseSha);
 
   expect(result.status, result.stderr).toBe(0);
   expect(readFileSync(prompt, 'utf8')).not.toContain(parentFile);
-  expect(JSON.parse(result.stdout)).toEqual([{ commitSha: headSha, body: overallComment }]);
+  expect(JSON.parse(result.stdout)).toEqual([
+    { commitSha: headSha, body: overallComment, htmlUrl },
+  ]);
   expect(git(origin, 'rev-parse', `refs/heads/${child}`)).toBe(headSha);
   expect(git(origin, 'rev-parse', `refs/heads/${child}^`)).toBe(baseSha);
   expect(git(origin, 'for-each-ref', '--format=%(refname)', `refs/heads/${parent}`)).toBe('');

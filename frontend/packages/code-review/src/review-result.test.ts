@@ -68,6 +68,7 @@ test('인라인 지적을 해당 줄이 바뀐 커밋의 diff 위치로 변환�
   expect(comments).toContainEqual({
     commitSha: changedCommit,
     path: changedPath,
+    line: 1,
     position: 1,
     body: finding.body,
   });
@@ -95,6 +96,7 @@ test('누적 diff의 문맥 줄은 위치를 적은 일반 댓글로 남기고 �
   expect(comments).toContainEqual({
     commitSha: changedCommit,
     path: changedPath,
+    line: 1,
     position: 1,
     body: finding.body,
   });
