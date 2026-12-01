@@ -1,5 +1,5 @@
 import type { CodeReview } from './code-review.ts';
-import { decodeGitPath, findAddedLinePosition } from './review-patch.ts';
+import { decodeGitPath, findDiffLine } from './review-patch.ts';
 import { git, standardDiffOptions, type ReviewScope } from './review-scope.ts';
 
 type Finding = CodeReview['inlineComments'][number];
@@ -86,7 +86,11 @@ function locateFinding(repository: string, headSha: string, finding: Finding) {
   };
 }
 
-function prepareInlineComments(repository: string, scope: ReviewScope, findings: Finding[]) {
+function prepareFindingComments(
+  repository: string,
+  scope: ReviewScope,
+  findings: Finding[],
+): GitHubCommitComment[] {
   if (findings.length === 0) return [];
 
   const reviewedCommits = new Set(
@@ -96,8 +100,12 @@ function prepareInlineComments(repository: string, scope: ReviewScope, findings:
 
   return findings.map((finding) => {
     const location = `${finding.path}:${finding.line}`;
-    if (findAddedLinePosition(scope.diff, finding.path, finding.line) === undefined) {
-      throw new Error(`${location}은 프런트엔드 누적 diff의 변경 줄에 포함되지 않습니다.`);
+    const diffLine = findDiffLine(scope.diff, finding.path, finding.line);
+    if (!diffLine) {
+      throw new Error(`${location}은 프런트엔드 누적 diff에서 확인할 수 없습니다.`);
+    }
+    if (!diffLine.added) {
+      return { commitSha: scope.headSha, body: `**관련 위치** \`${location}\`\n\n${finding.body}` };
     }
 
     const { commitSha, path, line } = locateFinding(repository, scope.headSha, finding);
@@ -124,12 +132,12 @@ function prepareInlineComments(repository: string, scope: ReviewScope, findings:
       );
     patches.set(commitSha, patch);
 
-    const position = findAddedLinePosition(patch, path, line);
-    if (position === undefined) {
+    const commitLine = findDiffLine(patch, path, line);
+    if (!commitLine?.added) {
       throw new Error(`${location}에 대응하는 변경 커밋 diff 위치를 확인할 수 없습니다.`);
     }
 
-    return { commitSha, path, position, body: finding.body };
+    return { commitSha, path, position: commitLine.position, body: finding.body };
   });
 }
 
@@ -139,11 +147,7 @@ export function prepareReviewComments(
   response: unknown,
 ): GitHubCommitComment[] {
   const review = validateReview(response);
-  const comments: GitHubCommitComment[] = prepareInlineComments(
-    repository,
-    scope,
-    review.inlineComments,
-  );
+  const comments = prepareFindingComments(repository, scope, review.inlineComments);
 
   if (review.overallComment !== null) {
     comments.push({ commitSha: scope.headSha, body: review.overallComment });

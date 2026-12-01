@@ -31,17 +31,16 @@ export function decodeGitPath(value: string): string {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-export function findAddedLinePosition(
-  patch: string,
-  path: string,
-  line: number,
-): number | undefined {
+export function findDiffLine(patch: string, path: string, line: number) {
   const expectedPath = `b/${path}`;
   let matchesPath = false;
   let position: number | undefined;
   let newLine = 0;
+  let match: { position: number; added: boolean } | undefined;
 
-  const found = patch.split('\n').some((row) => {
+  // Discard the split entry after the final line separator.
+  const rows = patch.replace(/\n$/, '').split('\n');
+  rows.some((row) => {
     if (row.startsWith('diff --git ')) {
       matchesPath = false;
       position = undefined;
@@ -66,10 +65,15 @@ export function findAddedLinePosition(
 
     position += 1;
     const added = row.startsWith('+');
-    const matchesLine = added && newLine === line;
-    if (added || row.startsWith(' ') || row === '') newLine += 1;
-    return matchesLine;
+    if (added || row.startsWith(' ') || row === '') {
+      if (newLine === line) {
+        match = { position, added };
+        return true;
+      }
+      newLine += 1;
+    }
+    return false;
   });
 
-  return found ? position : undefined;
+  return match;
 }
