@@ -21,17 +21,28 @@ import { useLoadData } from '@/services/core/useLoadData';
 import { getInfoMessage, getLibraryStatus } from '../../AddBooksToLibraryDialog';
 import type { SearchPanelProps } from './SearchPanel.types';
 
+const SEARCH_DEBOUNCE_MS = 300;
+
 export const SearchPanel = ({ libraryId, onSubmit }: SearchPanelProps) => {
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(searchTimerRef.current), []);
+
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setQuery(e.target.value);
+    const { value } = e.target;
+    setQuery(value);
+
+    clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => setDebouncedQuery(value), SEARCH_DEBOUNCE_MS);
   };
 
   const getBooksLoadData = useCallback(
     async ({ pageParam }: { pageParam: number }) => {
-      return await getBooks({ page: pageParam, query });
+      return await getBooks({ page: pageParam, query: debouncedQuery });
     },
-    [query],
+    [debouncedQuery],
   );
 
   const {
@@ -73,7 +84,7 @@ export const SearchPanel = ({ libraryId, onSubmit }: SearchPanelProps) => {
 
   useEffect(() => {
     scrollAreaRef.current?.scrollTo({ top: 0 });
-  }, [query]);
+  }, [debouncedQuery]);
 
   const getLibrariesLibraryIdLoadData = useCallback(async () => {
     return await getLibrariesLibraryId({
