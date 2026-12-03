@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 
@@ -28,6 +28,8 @@ import { LoginDialog } from '@/pages/LoginPage/dialog/LoginDialog';
 
 import { RegisterBookToLibraryDialog } from '@/shared/RegisterBookToLibrary';
 
+const SEARCH_DEBOUNCE_MS = 300;
+
 export const BooksPage = () => {
   const { isAuthenticated } = useAuthContext();
 
@@ -46,26 +48,44 @@ export const BooksPage = () => {
   const [query, setQuery] = useState(() => keywordQuery ?? '');
   const [page, setPage] = useState(() => Number(defaultPage) ?? 1);
 
-  const handleChangeQuery = (e: ChangeEvent<HTMLInputElement>) => {
-    const { value } = e.target;
-    setQuery(value);
-    setPage(1);
-  };
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(searchTimerRef.current), []);
 
-  const handleSearch = () => {
+  const search = (value: string) => {
+    const nextQuery = value.trim();
+
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
         next.set('page', '1');
-        next.set('query', query);
+        next.set('query', nextQuery);
         return next;
       },
       { replace: true },
     );
 
-    track('search', {
-      query: query,
-    });
+    // 자동 검색 직후 Enter를 눌러도 같은 검색을 두 번 집계하지 않는다.
+    if (nextQuery && nextQuery !== keywordQuery) {
+      track('search', {
+        query: nextQuery,
+      });
+    }
+  };
+
+  const handleChangeQuery = (e: ChangeEvent<HTMLInputElement>) => {
+    const { value } = e.target;
+    setQuery(value);
+    setPage(1);
+
+    clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      if (value.trim() !== keywordQuery) search(value);
+    }, SEARCH_DEBOUNCE_MS);
+  };
+
+  const handleSearch = () => {
+    clearTimeout(searchTimerRef.current);
+    search(query);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -226,7 +246,9 @@ export const BooksPage = () => {
                   ? `'${keywordQuery}' 검색 결과`
                   : '책 제목이나 작가를 입력해 주세요.'}
               </Title>
-              {data && !data?.items?.length && <Notice height={500}>검색 결과가 없어요.</Notice>}
+              {status === 'success' && data && !data.items.length && (
+                <Notice height={500}>검색 결과가 없어요.</Notice>
+              )}
               <List>
                 {!!data?.items.length &&
                   data?.items.map((item) => {

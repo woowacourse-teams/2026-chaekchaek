@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { describe, it, expect, vi } from 'vitest';
@@ -15,18 +15,92 @@ import { BooksPage } from './BooksPage';
 import { harrySearchPage1, harrySearchPage2, martianSearchPage } from './BooksPage.fixtures';
 
 describe('BooksPage', () => {
-  it('검색 전에는 안내 제목을 유지하고 입력만으로 검색하지 않는다', async () => {
+  it('입력을 멈추고 300ms가 지나면 마지막 검색어로 한 번만 검색한다', async () => {
+    const searchedQueries: (string | null)[] = [];
+    server.use(
+      http.get(`${ENV.APP_API_URL}/api/v1/books`, ({ request }) => {
+        searchedQueries.push(new URL(request.url).searchParams.get('query'));
+        return HttpResponse.json(harrySearchPage1);
+      }),
+    );
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      renderProvider(<BooksPage />);
+      const input = screen.getByRole('textbox', { name: '책 검색' });
+
+      fireEvent.change(input, { target: { value: '해' } });
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
+      fireEvent.change(input, { target: { value: '해리' } });
+      act(() => {
+        vi.advanceTimersByTime(299);
+      });
+      expect(screen.getByText('책 제목이나 작가를 입력해 주세요.')).toBeVisible();
+      expect(screen.queryByText('검색 결과가 없어요.')).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByText("'해리' 검색 결과")).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await screen.findByText('해리 포터와 마법사의 돌 1')).toBeVisible();
+    expect(searchedQueries).toEqual(['해리']);
+  });
+
+  it('검색어를 지우면 추가 요청 없이 검색 결과를 비운다', async () => {
     const searchRequest = vi.fn(() => HttpResponse.json(harrySearchPage1));
     server.use(http.get(`${ENV.APP_API_URL}/api/v1/books`, searchRequest));
 
+    renderProvider(<BooksPage />, { initialEntries: ['/books?query=해리'] });
+    const user = userEvent.setup();
+    expect(await screen.findByText('해리 포터와 마법사의 돌 1')).toBeVisible();
+
+    const input = screen.getByRole('textbox', { name: '책 검색' });
+    await user.clear(input);
+    await user.type(input, ' ');
+
+    expect(await screen.findByText('책 제목이나 작가를 입력해 주세요.')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByText('해리 포터와 마법사의 돌 1')).not.toBeInTheDocument(),
+    );
+    expect(searchRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('이전 검색의 응답이 늦게 도착해도 마지막 검색 결과를 유지한다', async () => {
+    let resolvePreviousResponse!: (response: Response) => void;
+    server.use(
+      http.get(`${ENV.APP_API_URL}/api/v1/books`, ({ request }) =>
+        new URL(request.url).searchParams.get('query') === '해리'
+          ? new Promise<Response>((resolve) => {
+              resolvePreviousResponse = resolve;
+            })
+          : HttpResponse.json(harrySearchPage2),
+      ),
+    );
+
     renderProvider(<BooksPage />);
     const user = userEvent.setup();
+    const input = screen.getByRole('textbox', { name: '책 검색' });
 
-    await user.type(screen.getByRole('textbox', { name: '책 검색' }), '해리');
+    await user.type(input, '해리{Enter}');
+    await waitFor(() => expect(resolvePreviousResponse).toBeDefined());
+    await user.type(input, ' 포터{Enter}');
+    expect(await screen.findByText('해리 포터 5~7부 세트')).toBeVisible();
 
-    expect(screen.getByText('책 제목이나 작가를 입력해 주세요.')).toBeVisible();
-    expect(screen.queryByText('검색 결과가 없어요.')).not.toBeInTheDocument();
-    expect(searchRequest).not.toHaveBeenCalled();
+    await act(async () => {
+      resolvePreviousResponse(HttpResponse.json(harrySearchPage1));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
+    });
+
+    expect(screen.getByText('해리 포터 5~7부 세트')).toBeVisible();
+    expect(screen.queryByText('개소리에 대하여')).not.toBeInTheDocument();
   });
 
   it('빈 결과는 검색 성공 후에만 표시하고 다음 검색 중과 오류 시에는 숨긴다', async () => {
@@ -77,33 +151,43 @@ describe('BooksPage', () => {
     expect(screen.getByText('검색')).toBeInTheDocument();
   });
 
-  it.each(['Enter', '검색 버튼'])('%s로 검색하면 검색 결과를 보여준다', async (trigger) => {
-    const searchRequest = vi.fn(({ request }: { request: Request }) => {
-      expect(new URL(request.url).searchParams.get('query')).toBe('해리');
-      return HttpResponse.json(harrySearchPage1);
-    });
-    server.use(http.get(`${ENV.APP_API_URL}/api/v1/books`, searchRequest));
+  it.each(['Enter', '검색 버튼'])(
+    '%s로 검색하면 기다리지 않고 한 번만 검색한다',
+    async (trigger) => {
+      const searchRequest = vi.fn(({ request }: { request: Request }) => {
+        expect(new URL(request.url).searchParams.get('query')).toBe('해리');
+        return HttpResponse.json(harrySearchPage1);
+      });
+      server.use(http.get(`${ENV.APP_API_URL}/api/v1/books`, searchRequest));
 
-    renderProvider(<BooksPage />);
+      renderProvider(<BooksPage />);
 
-    const user = userEvent.setup();
+      const user = userEvent.setup();
 
-    await user.type(screen.getByRole('textbox', { name: '책 검색' }), '해리');
+      await user.type(screen.getByRole('textbox', { name: '책 검색' }), '해리');
 
-    expect(searchRequest).not.toHaveBeenCalled();
-    expect(screen.queryByText(/^해리 포터와 마법사의 돌 1$/)).not.toBeInTheDocument();
+      expect(searchRequest).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^해리 포터와 마법사의 돌 1$/)).not.toBeInTheDocument();
 
-    if (trigger === 'Enter') {
-      await user.keyboard('{Enter}');
-    } else {
-      await user.click(screen.getByRole('button', { name: '검색' }));
-    }
+      if (trigger === 'Enter') {
+        await user.keyboard('{Enter}');
+      } else {
+        await user.click(screen.getByRole('button', { name: '검색' }));
+      }
 
-    expect(await screen.findByText(/개소리에/)).toBeInTheDocument();
+      expect(await screen.findByText(/개소리에/)).toBeInTheDocument();
 
-    expect(await screen.findByText(/^해리 포터와 마법사의 돌 1$/)).toBeInTheDocument();
-    expect(searchRequest).toHaveBeenCalledTimes(1);
-  });
+      expect(await screen.findByText(/^해리 포터와 마법사의 돌 1$/)).toBeInTheDocument();
+
+      // 대기 중이던 자동 검색이 같은 검색을 다시 보내지 않는지 확인한다.
+      await act(async () => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 350);
+        });
+      });
+      expect(searchRequest).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('초기 url 주소에 검색어가 있으면 그 검색어로 검색 결과를 보여준다', async () => {
     const searchKeyword = '마션';
