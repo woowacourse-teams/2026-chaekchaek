@@ -204,12 +204,18 @@ export function getReviewScope(
   configureOriginTracking(repository, branch, localRef);
 
   const originBase = resolveCommit(repository, originRef);
-  if (originBranchExists && !originBase) {
-    throw new Error(`origin/${branch}의 커밋을 확인할 수 없어 리뷰 범위를 특정할 수 없습니다.`);
+  let base: ReviewBase;
+  if (originBranchExists) {
+    if (!originBase) {
+      throw new Error(`origin/${branch}의 커밋을 확인할 수 없어 리뷰 범위를 특정할 수 없습니다.`);
+    }
+    base = { baseSha: originBase };
+  } else if (originBase) {
+    base = { baseSha: originBase };
+  } else {
+    base = inferReviewBase(repository, localRef, originRef, headSha);
   }
-  const base: ReviewBase = originBase
-    ? { baseSha: originBase }
-    : inferReviewBase(repository, localRef, originRef, headSha);
+
   const { baseSha } = base;
   assertFastForward(repository, baseSha, headSha);
 
