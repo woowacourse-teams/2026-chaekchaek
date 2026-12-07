@@ -138,11 +138,15 @@ async function getCommentSender(repository: string): Promise<SendComment> {
   return (endpoint, body) => postWithToken(endpoint, body, token);
 }
 
-async function publishReviewComments(
-  commitsPath: string,
+export default async function publishReviewComments(
+  repository: string,
   comments: readonly GitHubCommitComment[],
-  send: SendComment,
 ) {
+  if (comments.length === 0) return [];
+
+  const send = await getCommentSender(repository);
+  const originUrl = git(repository, 'remote', 'get-url', '--push', 'origin').trim();
+  const commitsPath = getGitHubCommitsPath(originUrl);
   const published: PublishedComment[] = [];
 
   // eslint-disable-next-line no-restricted-syntax -- Post in order and stop at the first failure.
@@ -162,16 +166,4 @@ async function publishReviewComments(
     }
   }
   return published;
-}
-
-export default async function prepareReviewPublication(
-  repository: string,
-  comments: readonly GitHubCommitComment[],
-) {
-  if (comments.length === 0) return null;
-
-  const send = await getCommentSender(repository);
-  const originUrl = git(repository, 'remote', 'get-url', '--push', 'origin').trim();
-  const commitsPath = getGitHubCommitsPath(originUrl);
-  return { publish: () => publishReviewComments(commitsPath, comments, send) };
 }

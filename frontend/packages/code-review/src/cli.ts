@@ -2,7 +2,7 @@ import process from 'node:process';
 
 import { reviewCode } from './code-review.ts';
 import { pushReviewScope } from './push-review.ts';
-import prepareReviewPublication from './review-publication.ts';
+import publishReviewComments from './review-publication.ts';
 import { prepareReviewComments } from './review-result.ts';
 import { getCurrentBranch, getRepositoryRoot, getReviewScope } from './review-scope.ts';
 
@@ -48,16 +48,15 @@ try {
   const review = await runWithProgress(reviewMessage, () => reviewCode(repository, scope));
   reportProgress('리뷰 결과 검증 중');
   const comments = prepareReviewComments(repository, scope, review);
-  const publication = await prepareReviewPublication(repository, comments);
   reportProgress('Git 푸시 단계');
   pushCompleted = pushReviewScope(repository, scope, branch);
-  if (publication && !pushCompleted) {
+  if (comments.length > 0 && !pushCompleted) {
     reportProgress('원격 브랜치에 리뷰한 커밋이 이미 있어 댓글 게시를 생략합니다.');
   }
   const published =
-    pushCompleted && publication
+    pushCompleted && comments.length > 0
       ? await runWithProgress(`GitHub에 댓글 ${comments.length}개 기록 중`, () =>
-          publication.publish(),
+          publishReviewComments(repository, comments),
         )
       : [];
   reportProgress('리뷰 작업 완료');
