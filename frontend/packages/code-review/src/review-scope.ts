@@ -6,9 +6,11 @@ export type ReviewScope = {
   diff: string;
 };
 
+type BaseInference = 'unique-candidate' | 'no-candidate' | 'ambiguous-candidates';
+
 type ReviewBase = {
   baseSha: string;
-  baseInference?: 'unique-candidate' | 'no-candidate' | 'ambiguous-candidates';
+  baseInference?: BaseInference;
 };
 
 const developRef = 'refs/heads/fe-develop';
@@ -139,22 +141,14 @@ function conflictsWithBranchCreation(repository: string, localRef: string, candi
   return !findMergeBases(repository, creationSha, candidate).includes(candidate);
 }
 
-function inferReviewBase(
+function findReviewBaseCandidate(
   repository: string,
   localRef: string,
   originRef: string,
   headSha: string,
-): ReviewBase {
-  const developSha = resolveDevelopCommit(repository, localRef);
-  const [developBase, anotherDevelopBase] = developSha
-    ? findMergeBases(repository, headSha, developSha)
-    : [];
-  if (!developBase || anotherDevelopBase) {
-    throw new Error(
-      'fe-develop과의 공통 조상을 하나로 정할 수 없어 리뷰 범위를 특정할 수 없습니다.',
-    );
-  }
-  if (developBase === headSha) return { baseSha: developBase, baseInference: 'no-candidate' };
+  developBase: string,
+): { candidateSha?: string; baseInference: BaseInference } {
+  if (developBase === headSha) return { baseInference: 'no-candidate' };
 
   const refs = git(
     repository,
@@ -180,14 +174,14 @@ function inferReviewBase(
     if (mergeBase && mergeBase !== developBase) candidates.add(mergeBase);
     return candidates.size > 1 || candidates.has(headSha);
   });
-  if (isAmbiguous) return { baseSha: developBase, baseInference: 'ambiguous-candidates' };
+  if (isAmbiguous) return { baseInference: 'ambiguous-candidates' };
 
   const [candidate] = candidates;
-  if (!candidate) return { baseSha: developBase, baseInference: 'no-candidate' };
+  if (!candidate) return { baseInference: 'no-candidate' };
   if (conflictsWithBranchCreation(repository, localRef, candidate)) {
-    return { baseSha: developBase, baseInference: 'ambiguous-candidates' };
+    return { baseInference: 'ambiguous-candidates' };
   }
-  return { baseSha: candidate, baseInference: 'unique-candidate' };
+  return { candidateSha: candidate, baseInference: 'unique-candidate' };
 }
 
 export function getReviewScope(
@@ -203,17 +197,41 @@ export function getReviewScope(
   const originBranchExists = fetchOriginBranch(repository, localRef, originRef);
   configureOriginTracking(repository, branch, localRef);
 
-  const originBase = resolveCommit(repository, originRef);
   let base: ReviewBase;
   if (originBranchExists) {
-    if (!originBase) {
+    const fetchedSha = resolveCommit(repository, originRef);
+    if (!fetchedSha) {
       throw new Error(`origin/${branch}의 커밋을 확인할 수 없어 리뷰 범위를 특정할 수 없습니다.`);
     }
-    base = { baseSha: originBase };
-  } else if (originBase) {
-    base = { baseSha: originBase };
+    base = { baseSha: fetchedSha };
   } else {
-    base = inferReviewBase(repository, localRef, originRef, headSha);
+    const savedTrackingSha = resolveCommit(repository, originRef);
+    if (savedTrackingSha) {
+      base = { baseSha: savedTrackingSha };
+    } else {
+      const developSha = resolveDevelopCommit(repository, localRef);
+      const [developBase, anotherDevelopBase] = developSha
+        ? findMergeBases(repository, headSha, developSha)
+        : [];
+      if (!developBase || anotherDevelopBase) {
+        throw new Error(
+          'fe-develop과의 공통 조상을 하나로 정할 수 없어 리뷰 범위를 특정할 수 없습니다.',
+        );
+      }
+
+      const { candidateSha, baseInference } = findReviewBaseCandidate(
+        repository,
+        localRef,
+        originRef,
+        headSha,
+        developBase,
+      );
+      if (candidateSha) {
+        base = { baseSha: candidateSha, baseInference };
+      } else {
+        base = { baseSha: developBase, baseInference };
+      }
+    }
   }
 
   const { baseSha } = base;
