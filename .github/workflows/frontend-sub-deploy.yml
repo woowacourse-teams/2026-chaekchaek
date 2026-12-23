@@ -3,7 +3,7 @@ name: Deploy sub frontend to Vercel
 on:
   push:
     branches: [sub]
-    paths: ['frontend/**']
+    paths: ['frontend/**', '.github/workflows/frontend-sub-deploy.yml']
 
 permissions:
   contents: read
@@ -30,8 +30,12 @@ jobs:
           package-manager-cache: false
       - name: Install Vercel CLI
         run: npm install --global vercel@62.1.0
+      - name: Export only the committed frontend
+        run: |
+          mkdir -p "$RUNNER_TEMP/sub-frontend"
+          git archive "$GITHUB_SHA:frontend" | tar -x -C "$RUNNER_TEMP/sub-frontend"
       - name: Deploy chaekchaek-sub
-        working-directory: frontend
+        working-directory: ${{ runner.temp }}/sub-frontend
         env:
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
@@ -40,4 +44,4 @@ jobs:
           : "${VERCEL_ORG_ID:?Missing VERCEL_ORG_ID}"
           : "${VERCEL_PROJECT_ID:?Missing VERCEL_PROJECT_ID}"
           : "${VERCEL_TOKEN:?Missing VERCEL_TOKEN}"
-          vercel deploy --prod --non-interactive
+          vercel deploy --prod --non-interactive --meta "sourceSha=$GITHUB_SHA"
