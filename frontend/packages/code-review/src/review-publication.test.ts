@@ -5,7 +5,7 @@ import { Writable } from 'node:stream';
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import prepareReviewPublication from './review-publication.ts';
+import publishReviewComments from './review-publication.ts';
 import type { GitHubCommitComment } from './review-result.ts';
 import { git } from './review-scope.ts';
 
@@ -88,9 +88,11 @@ test('인라인 지적은 변경 커밋의 diff 위치에 게시하고 전반 �
     .mockResolvedValueOnce(Response.json({ html_url: inlineUrl }, { status: 201 }))
     .mockResolvedValueOnce(Response.json({ html_url: overallUrl }, { status: 201 }));
 
-  const publication = await prepareReviewPublication(repository, [inline, overall]);
+  await expect(publishReviewComments(repository, [inline, overall])).resolves.toEqual([
+    { ...inline, htmlUrl: inlineUrl },
+    { ...overall, htmlUrl: overallUrl },
+  ]);
 
-  expect(publication).not.toBeNull();
   expect(gitMock).toHaveBeenCalledExactlyOnceWith(
     repository,
     'remote',
@@ -98,13 +100,6 @@ test('인라인 지적은 변경 커밋의 diff 위치에 게시하고 전반 �
     '--push',
     'origin',
   );
-  expect(fetchMock).not.toHaveBeenCalled();
-
-  await expect(publication?.publish()).resolves.toEqual([
-    { ...inline, htmlUrl: inlineUrl },
-    { ...overall, htmlUrl: overallUrl },
-  ]);
-
   expect(readFileMock).not.toHaveBeenCalled();
   expect(fetchMock).toHaveBeenCalledTimes(2);
   const requests = fetchMock.mock.calls.map(([input, init]) => new Request(input, init));
@@ -134,16 +129,17 @@ test('게시 응답에 링크가 없거나 유효하지 않아도 댓글을 재�
     .mockResolvedValueOnce(Response.json({ id: 123 }, { status: 201 }))
     .mockResolvedValueOnce(Response.json({ html_url: 'invalid-url' }, { status: 201 }));
 
-  const publication = await prepareReviewPublication(repository, [inline, overall]);
-
-  await expect(publication?.publish()).resolves.toEqual([inline, overall]);
+  await expect(publishReviewComments(repository, [inline, overall])).resolves.toEqual([
+    inline,
+    overall,
+  ]);
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
 test('기록할 댓글이 없으면 gh 인증, 토큰, 원격 설정을 확인하지 않는다', async () => {
   vi.stubEnv('GITHUB_TOKEN', undefined);
 
-  await expect(prepareReviewPublication(repository, [])).resolves.toBeNull();
+  await expect(publishReviewComments(repository, [])).resolves.toEqual([]);
   expect(ghMock).not.toHaveBeenCalled();
   expect(readFileMock).not.toHaveBeenCalled();
   expect(gitMock).not.toHaveBeenCalled();
@@ -156,14 +152,9 @@ test('환경 변수에 토큰이 없으면 패키지의 .env에서 읽고 프로
   readFileMock.mockReturnValue(`GITHUB_TOKEN="${fileToken}" # fixture\n`);
   fetchMock.mockResolvedValue(Response.json({ id: 123 }, { status: 201 }));
 
-  const publication = await prepareReviewPublication(repository, [inline]);
+  await publishReviewComments(repository, [inline]);
 
   expect(readFileMock).toHaveBeenCalledExactlyOnceWith(tokenFile, 'utf8');
-  expect(env.GITHUB_TOKEN).toBeUndefined();
-  expect(fetchMock).not.toHaveBeenCalled();
-
-  await publication?.publish();
-
   const authorization = fetchMock.mock.calls.map(([input, init]) =>
     new Request(input, init).headers.get('Authorization'),
   );
@@ -177,7 +168,7 @@ test('저장한 gh 인증과 토큰이 모두 없으면 원격 설정 조회 전
     throw Object.assign(new Error('Missing fixture'), { code: 'ENOENT' });
   });
 
-  await expect(prepareReviewPublication(repository, [inline])).rejects.toThrow(/GITHUB_TOKEN/);
+  await expect(publishReviewComments(repository, [inline])).rejects.toThrow(/GITHUB_TOKEN/);
   expect(readFileMock).toHaveBeenCalledExactlyOnceWith(tokenFile, 'utf8');
   expect(gitMock).not.toHaveBeenCalled();
   expect(fetchMock).not.toHaveBeenCalled();
@@ -190,23 +181,22 @@ test('패키지의 .env를 읽을 권한이 없으면 파일 오류를 전달한
     throw error;
   });
 
-  await expect(prepareReviewPublication(repository, [inline])).rejects.toThrow(error);
+  await expect(publishReviewComments(repository, [inline])).rejects.toThrow(error);
   expect(gitMock).not.toHaveBeenCalled();
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test('origin의 푸시 URL이 GitHub 저장소를 가리키지 않으면 준비 중에 실패한다', async () => {
+test('origin의 푸시 URL이 GitHub 저장소를 가리키지 않으면 댓글을 게시하지 않는다', async () => {
   gitMock.mockReturnValue('https://example.com/example-team/example-repo.git\n');
 
-  await expect(prepareReviewPublication(repository, [inline])).rejects.toThrow(/GitHub/);
+  await expect(publishReviewComments(repository, [inline])).rejects.toThrow(/GitHub/);
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
 test('GitHub가 기록 요청을 거절하면 HTTP 상태를 포함한 오류를 전달한다', async () => {
   fetchMock.mockResolvedValue(Response.json({ message: 'Forbidden' }, { status: 403 }));
-  const publication = await prepareReviewPublication(repository, [inline]);
 
-  await expect(publication?.publish()).rejects.toThrow(/403/);
+  await expect(publishReviewComments(repository, [inline])).rejects.toThrow(/403/);
   expect(fetchMock).toHaveBeenCalledOnce();
 });
 
@@ -214,10 +204,13 @@ test('저장된 gh 인증을 우선 사용하고 커밋별 댓글 JSON을 gh api
   vi.stubEnv('GH_TOKEN', 'fixture-gh-token');
   const payloads = mockSavedGhAuth([`${inlineUrl}\n`, `${overallUrl}\n`]);
 
-  const publication = await prepareReviewPublication(repository, [inline, overall]);
+  await expect(publishReviewComments(repository, [inline, overall])).resolves.toEqual([
+    { ...inline, htmlUrl: inlineUrl },
+    { ...overall, htmlUrl: overallUrl },
+  ]);
 
-  expect(ghMock).toHaveBeenCalledOnce();
-  expect(ghMock.mock.lastCall?.[1]).toEqual([
+  expect(ghMock).toHaveBeenCalledTimes(3);
+  expect(ghMock.mock.calls[0]?.[1]).toEqual([
     'auth',
     'status',
     '--hostname',
@@ -225,12 +218,6 @@ test('저장된 gh 인증을 우선 사용하고 커밋별 댓글 JSON을 gh api
     '--active',
   ]);
 
-  await expect(publication?.publish()).resolves.toEqual([
-    { ...inline, htmlUrl: inlineUrl },
-    { ...overall, htmlUrl: overallUrl },
-  ]);
-
-  expect(ghMock).toHaveBeenCalledTimes(3);
   ghMock.mock.calls.forEach(([command, , options]) => {
     expect(command).toBe('gh');
     expect(options).toMatchObject({ cwd: repository, env: expect.any(Object) });
@@ -266,9 +253,7 @@ test('저장된 gh 인증을 우선 사용하고 커밋별 댓글 JSON을 gh api
 test('gh의 게시 요청이 실패하면 다음 댓글과 토큰을 사용한 재시도를 건너뛴다', async () => {
   mockSavedGhAuth([], new Error('gh comment POST failed'));
 
-  const publication = await prepareReviewPublication(repository, [inline, overall]);
-
-  await expect(publication?.publish()).rejects.toThrow();
+  await expect(publishReviewComments(repository, [inline, overall])).rejects.toThrow();
   expect(ghMock).toHaveBeenCalledTimes(2);
   expect(readFileMock).not.toHaveBeenCalled();
   expect(fetchMock).not.toHaveBeenCalled();

@@ -18,6 +18,7 @@ const overallComment = '로컬 커밋에 대한 전반 의견입니다.';
 let fixture: string;
 let origin: string;
 let local: string;
+let ghInvocation: string;
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' }).trimEnd();
@@ -43,7 +44,10 @@ function commitFrontend(cwd: string, message: string, value: number) {
   return commit(cwd, message);
 }
 
-function reviewLocalCommit(baseSha: string, { publishSameHeadConcurrently = false } = {}) {
+function reviewLocalCommit(
+  baseSha: string,
+  { hasGitHubToken = true, publishSameHeadConcurrently = false } = {},
+) {
   writeFileSync(join(local, 'frontend/AGENTS.md'), '# Code Review\n');
   git(local, 'add', '--', 'frontend/AGENTS.md');
   const headSha = commitFrontend(local, 'Reviewed frontend change', 2);
@@ -89,10 +93,21 @@ process.exitCode = result.status ?? 1;
   const publication = join(fixture, 'publication.json');
   const htmlUrl = `https://github.com/fixture/code-review/commit/${headSha}#commitcomment-123`;
   const mockGitHub = join(fixture, 'mock-github.mjs');
+  const tokenFile = new URL('../.env', import.meta.url).href;
   writeFileSync(
     mockGitHub,
     `import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import fs, { writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+
+// Keep publication tests independent of the developer's package .env.
+const readFileSync = fs.readFileSync;
+fs.readFileSync = (path, ...options) => {
+  if (path instanceof URL && path.href === ${JSON.stringify(tokenFile)}) return '';
+  return readFileSync(path, ...options);
+};
+syncBuiltinESMExports();
+
 globalThis.fetch = async (url, options) => {
   const request = new Request(url, options);
   const remoteHead = execFileSync('git', ['rev-parse', '--verify', ${JSON.stringify(reviewedRef)}], {
@@ -115,7 +130,7 @@ globalThis.fetch = async (url, options) => {
     encoding: 'utf8',
     env: {
       ...env,
-      GITHUB_TOKEN: 'fixture-token',
+      GITHUB_TOKEN: hasGitHubToken ? 'fixture-token' : undefined,
       GIT_ALLOW_PROTOCOL: 'file:ssh',
       GIT_SSH: ssh,
       GIT_SSH_COMMAND: undefined,
@@ -144,7 +159,15 @@ beforeEach(() => {
   fixture = mkdtempSync(join(tmpdir(), 'code-review-push-'));
   const bin = join(fixture, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  ghInvocation = join(fixture, 'gh-invoked');
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!/usr/bin/env node
+require('node:fs').writeFileSync(${JSON.stringify(ghInvocation)}, '');
+process.exitCode = 1;
+`,
+    { mode: 0o755 },
+  );
   vi.stubEnv('PATH', `${bin}${delimiter}${env.PATH ?? ''}`);
   origin = join(fixture, 'origin.git');
   local = join(fixture, 'local');
@@ -229,6 +252,36 @@ test('CLI가 삭제된 origin 브랜치를 리뷰하고 복원한 뒤 댓글을 
   expectPublishedReview(publication, headSha);
 });
 
+test('CLI가 푸시한 뒤 댓글 인증을 찾지 못하면 푸시 완료와 게시 오류를 알린다', () => {
+  const baseSha = git(origin, 'rev-parse', branchRef);
+
+  const { headSha, result, publication } = reviewLocalCommit(baseSha, { hasGitHubToken: false });
+
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('푸시 완료.');
+  expect(result.stderr).toContain('GITHUB_TOKEN');
+  expect(git(origin, 'rev-parse', branchRef)).toBe(headSha);
+  expect(existsSync(publication)).toBe(false);
+});
+
+test('CLI에서 푸시가 거절되면 댓글 게시 인증을 확인하지 않는다', () => {
+  const baseSha = git(origin, 'rev-parse', branchRef);
+  const hooks = join(origin, 'hooks');
+  const rejection = 'Fixture rejected this push';
+  mkdirSync(hooks);
+  writeFileSync(join(hooks, 'pre-receive'), `#!/bin/sh\necho "${rejection}" >&2\nexit 1\n`, {
+    mode: 0o755,
+  });
+
+  const { result, publication } = reviewLocalCommit(baseSha);
+
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(rejection);
+  expect(git(origin, 'rev-parse', branchRef)).toBe(baseSha);
+  expect(existsSync(ghInvocation)).toBe(false);
+  expect(existsSync(publication)).toBe(false);
+});
+
 test('리뷰 중 동일한 커밋으로 원격 브랜치가 복원되면 댓글을 중복 게시하지 않는다', () => {
   const baseSha = git(local, 'rev-parse', `refs/remotes/origin/${branch}`);
   git(origin, 'update-ref', '-d', branchRef);
@@ -242,6 +295,7 @@ test('리뷰 중 동일한 커밋으로 원격 브랜치가 복원되면 댓글�
   expect(JSON.parse(result.stdout)).toEqual([]);
   expect(git(origin, 'rev-parse', branchRef)).toBe(headSha);
   expect(existsSync(prompt)).toBe(true);
+  expect(existsSync(ghInvocation)).toBe(false);
   expect(existsSync(publication)).toBe(false);
 });
 
