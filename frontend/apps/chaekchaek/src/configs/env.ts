@@ -19,6 +19,7 @@ const ENV = {
   APP_NAME: process.env.APP_NAME,
   APP_URL: process.env.APP_URL,
   APP_API_URL: process.env.APP_API_URL,
+  APP_OAUTH_CLIENT: process.env.APP_OAUTH_CLIENT,
   APP_GA_ID: process.env.APP_GA_ID,
   APP_GTM_ID: process.env.APP_GTM_ID,
   APP_SENTRY_DSN: process.env.APP_SENTRY_DSN,

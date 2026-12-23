@@ -160,6 +160,7 @@ export default (_, argv) => {
         APP_ENV: undefined,
         APP_URL: '',
         APP_API_URL: '',
+        APP_OAUTH_CLIENT: '',
         APP_NAME: '책췍',
         APP_GA_ID: '',
         APP_GTM_ID: '',
