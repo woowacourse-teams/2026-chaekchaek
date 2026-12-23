@@ -2,11 +2,10 @@ name: Verify Preview OAuth backend
 on:
   push:
     branches: [feature/preview-google-login]
-    paths: ['backend/**', '.github/workflows/backend-cd.yml']
+    paths: ['.github/workflows/backend-preview-verify.yml']
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   verify:
@@ -21,12 +20,24 @@ jobs:
           distribution: liberica
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Run the full suite and package the tested application
+      - name: Start isolated MySQL for migration tests
+        run: |
+          docker run -d --name test-mysql -p 127.0.0.1:13306:3306 \
+            -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_ROOT_HOST=% mysql:8.4
+          for i in {1..50}; do
+            if docker exec test-mysql mysqladmin --protocol=tcp -h 127.0.0.1 -uroot ping --silent; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Run all tests including migrations
+        env:
+          MYSQL_MIGRATION_TEST_PORT: '13306'
         working-directory: backend
         run: |
           chmod +x ./gradlew
-          ./gradlew clean test bootJar
-          sha256sum build/libs/*.jar
+          ./gradlew clean test
       - name: Report test counts
         if: always()
         working-directory: backend
@@ -37,17 +48,9 @@ jobs:
           results = [ET.parse(p).getroot() for p in Path("build/test-results/test").glob("TEST-*.xml")]
           for key in ("tests", "skipped", "failures", "errors"):
               print(key, sum(int(s.get(key, "0")) for s in results))
+          for suite in results:
+              if int(suite.get("skipped","0")) > 0:
+                  print("skipped suite",suite.get("name"),suite.get("skipped"))
+              if ".library.migration." in suite.get("name",""):
+                  print("migration suite",suite.get("name"),suite.get("tests"))
           PY
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v3
-      - name: Build tested ARM64 image without deploying
-        uses: docker/build-push-action@v6
-        with:
-          context: backend
-          platforms: linux/arm64
-          push: true
-          tags: ghcr.io/${{ github.repository }}/chaekchaek-backend:preview-${{ github.sha }}
