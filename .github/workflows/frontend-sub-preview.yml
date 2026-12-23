@@ -54,7 +54,23 @@ jobs:
             select(.status == "ok") | .deployment | select((.target // "preview") == "preview") | .url
           ' "$RUNNER_TEMP/deployment.json")
           [[ "$url" =~ ^https://[a-z0-9-]+\.vercel\.app$ ]] || exit 1
-          vercel alias set "$url" "$PREVIEW_DOMAIN" --scope rudevicos-projects --non-interactive
+          # Project tokens can assign aliases without looking up a personal Vercel account.
+          node --input-type=module - "$url" <<'JS'
+          const { VERCEL_ORG_ID, VERCEL_TOKEN, PREVIEW_DOMAIN } = process.env;
+          const deployment = new URL(process.argv[2]).hostname;
+          const endpoint = new URL(`https://api.vercel.com/v2/deployments/${deployment}/aliases`);
+          endpoint.searchParams.set('teamId', VERCEL_ORG_ID);
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${VERCEL_TOKEN}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ alias: PREVIEW_DOMAIN }),
+          });
+          const result = await response.json();
+          if (!response.ok || result.alias !== PREVIEW_DOMAIN) {
+            throw new Error(`Alias assignment failed (${response.status}, ${result.error?.code ?? 'unexpected alias'})`);
+          }
+          console.log(`${PREVIEW_DOMAIN} -> ${deployment}`);
+          JS
           echo "PREVIEW_URL=$preview_url" >> "$GITHUB_ENV"
           echo "[Open Preview]($preview_url)" >> "$GITHUB_STEP_SUMMARY"
       - name: Check API access from Preview
