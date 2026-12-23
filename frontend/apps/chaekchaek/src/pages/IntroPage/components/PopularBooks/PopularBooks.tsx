@@ -5,6 +5,7 @@ import { track } from '@/analytics/track';
 import { useLoadData } from '@/services/core/useLoadData';
 import { getHomePopularBooks } from '@/services/apis/homePopularBooks/repository';
 import { BookFan } from '../BookFan';
+import { HomeSectionStatus } from '../HomeSectionStatus';
 
 import './PopularBooks.css';
 import './IntroInteraction.css';
@@ -25,9 +26,8 @@ export const PopularBooks = () => {
   const handleClick = () =>
     track('navigate', { destination: 'book_detail', source: 'intro_popular' });
 
-  if (status === 'error')
-    return <button onClick={() => void refetch()}>인기 도서 다시 불러오기</button>;
-  if (!data) return <p role="status">인기 도서를 불러오고 있어요.</p>;
+  if (!data)
+    return <HomeSectionStatus section="인기 도서" failed={status === 'error'} onRetry={refetch} />;
   if (isCompact) return <BookFan books={data.books} onOpen={handleClick} />;
 
   return (

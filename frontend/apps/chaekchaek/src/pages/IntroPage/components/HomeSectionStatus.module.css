@@ -1,0 +1,24 @@
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 152px;
+  margin: 12px 24px;
+  padding: 24px 12px;
+  border-block: 1px solid var(--chaek-color-border-divider);
+  color: var(--chaek-color-text-secondary);
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.notice p {
+  margin: 0;
+  word-break: keep-all;
+}
+
+.notice button {
+  min-height: 44px;
+}

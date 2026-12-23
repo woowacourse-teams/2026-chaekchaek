@@ -20,6 +20,7 @@ import { useReviewShelf } from '@/shared/ReviewShelf';
 import { AuthorAvatar } from '@/shared/AuthorAvatar';
 
 import { track } from '@/analytics/track';
+import { HomeSectionStatus } from '../HomeSectionStatus';
 
 import styles from './LatestReviews.module.css';
 
@@ -95,10 +96,8 @@ export const LatestReviews = () => {
         </Link>
       </div>
 
-      {status === 'error' && (
-        <button type="button" className={styles.retry} onClick={() => void refetch()}>
-          최근 감상 다시 불러오기
-        </button>
+      {!data && (
+        <HomeSectionStatus section="최근 감상" failed={status === 'error'} onRetry={refetch} />
       )}
       <div className={styles.cards}>
         {data?.reviews.map((review, index) => {

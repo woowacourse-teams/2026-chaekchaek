@@ -58,14 +58,6 @@
   .replies { display: flex; width: 100%; border-top: 1px solid #dedede; padding-top: 12px; }
 }
 
-.retry {
-  background: transparent;
-  color: var(--chaek-color-text-secondary);
-  min-height: 44px;
-  border: 0;
-  text-decoration: underline;
-  margin-inline: 20px;
-}
 .replies span { margin-left: auto; }
 @media (max-width: 767px) {
   .cards { scrollbar-width: none; }
