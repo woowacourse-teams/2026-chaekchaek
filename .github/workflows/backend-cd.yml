@@ -92,6 +92,8 @@ jobs:
           FRONTEND_BASE_URL: ${{ secrets.FRONTEND_BASE_URL }}
           FRONTEND_LOCAL_BASE_URL: ${{ secrets.FRONTEND_LOCAL_BASE_URL }}
           FRONTEND_DEV_BASE_URL: ${{ secrets.FRONTEND_DEV_BASE_URL }}
+          FRONTEND_SUB_BASE_URL: https://chaekchaek-sub.vercel.app
+          FRONTEND_PREVIEW_BASE_URL: https://chaekchaek-sub-preview.vercel.app
           FRONTEND_ALLOWED_ORIGINS: ${{ secrets.FRONTEND_ALLOWED_ORIGINS }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
@@ -110,6 +112,12 @@ jobs:
 
         run: |
           set -euo pipefail
+          : "${FRONTEND_ALLOWED_ORIGINS:?Missing FRONTEND_ALLOWED_ORIGINS}"
+          for origin in "$FRONTEND_SUB_BASE_URL" "$FRONTEND_PREVIEW_BASE_URL"; do
+            if [[ ",${FRONTEND_ALLOWED_ORIGINS// /}," != *",$origin,"* ]]; then
+              FRONTEND_ALLOWED_ORIGINS+=",$origin"
+            fi
+          done
           docker pull "$BACKEND_IMAGE"
 
           docker network inspect chaekchaek-network >/dev/null 2>&1 \
@@ -133,6 +141,8 @@ jobs:
                 "FRONTEND_BASE_URL=$FRONTEND_BASE_URL" \
                 "FRONTEND_LOCAL_BASE_URL=$FRONTEND_LOCAL_BASE_URL" \
                 "FRONTEND_DEV_BASE_URL=$FRONTEND_DEV_BASE_URL" \
+                "FRONTEND_SUB_BASE_URL=$FRONTEND_SUB_BASE_URL" \
+                "FRONTEND_PREVIEW_BASE_URL=$FRONTEND_PREVIEW_BASE_URL" \
                 "FRONTEND_ALLOWED_ORIGINS=$FRONTEND_ALLOWED_ORIGINS" \
                 "GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID" \
                 "GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET" \
