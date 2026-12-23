@@ -8,6 +8,7 @@ public enum OAuthFrontendClient {
     LOCAL("local"),
     DEV("dev"),
     SUB("sub"),
+    PREVIEW("preview"),
     PROD("prod");
 
     private final String value;

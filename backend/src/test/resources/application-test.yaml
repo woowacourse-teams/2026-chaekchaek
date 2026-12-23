@@ -31,7 +31,9 @@ app:
     base-url: http://localhost:3000
     local-base-url: http://localhost:3000
     dev-base-url: https://dev.chaekchaek.com
-    allowed-origins: https://chaekchaek.com, https://dev.chaekchaek.com, http://localhost:3000
+    allowed-origins: >-
+      https://chaekchaek.com, https://dev.chaekchaek.com, http://localhost:3000,
+      https://chaekchaek-sub.vercel.app, https://chaekchaek-sub-preview.vercel.app
     oauth-success-path: /oauth/callback
     oauth-failure-path: /login
 

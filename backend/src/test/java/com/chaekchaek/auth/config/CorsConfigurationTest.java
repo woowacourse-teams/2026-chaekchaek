@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -97,18 +99,33 @@ public class CorsConfigurationTest {
                 ));
     }
 
-    @Test
-    @DisplayName("등록되지 않은 Origin의 Preflight 요청은 거부된다")
-    void should_Reject_PreflightRequest_When_UnregisteredFrontendOrigin() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"https://chaekchaek-sub.vercel.app", "https://chaekchaek-sub-preview.vercel.app"})
+    @DisplayName("등록한 sub와 Preview 주소에서 인증 정보를 포함한 피드 조회를 허용한다")
+    void should_AllowCredentialedPreflight_When_OriginIsRegisteredVercelFrontend(String origin) throws Exception {
+        // when & then
+        mockMvc.perform(options("/api/v1/feed/reviews")
+                        .header(HttpHeaders.ORIGIN, origin)
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Content-Type, X-Guest-Token"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "http://localhost:4000",
+            "https://other.vercel.app",
+            "https://chaekchaek-sub-preview.vercel.app.example.org"
+    })
+    @DisplayName("등록되지 않은 Origin의 Preflight 요청을 거부한다")
+    void should_RejectPreflight_When_FrontendOriginIsNotRegistered(String origin) throws Exception {
         // when & then
         mockMvc.perform(options("/api/v1/members/me")
-                        .header(HttpHeaders.ORIGIN, "http://localhost:4000")
-                        .header(
-                HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD,
-                "GET"
-        ))
+                        .header(HttpHeaders.ORIGIN, origin)
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
                 .andExpect(status().isForbidden())
-                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN
-                ));
+                .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     }
 }
