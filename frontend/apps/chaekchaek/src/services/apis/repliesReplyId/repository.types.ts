@@ -1,14 +1,22 @@
+import type { RequestContext } from '@/services/context/requestContext';
+
 export interface DeleteRepliesReplyIdParams {
   replyId: number;
 }
 
-export type DeleteRepliesReplyId = (params: DeleteRepliesReplyIdParams) => Promise<undefined>;
+export type DeleteRepliesReplyId = (
+  params: DeleteRepliesReplyIdParams,
+  context?: RequestContext,
+) => Promise<undefined>;
 export interface PatchRepliesReplyIdParams {
   replyId: number;
   content: string;
 }
 
-export type PatchRepliesReplyId = (params: PatchRepliesReplyIdParams) => Promise<{
+export type PatchRepliesReplyId = (
+  params: PatchRepliesReplyIdParams,
+  context?: RequestContext,
+) => Promise<{
   createdAt: string;
   likedByMe: boolean;
   author: {

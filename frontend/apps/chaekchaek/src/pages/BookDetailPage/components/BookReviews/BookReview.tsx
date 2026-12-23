@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+
+import { useDialogForward } from '@/hooks/useDialogForward';
 
 import {
   Button,
@@ -18,14 +20,11 @@ import { track } from '@/analytics/track';
 import { getReviewsReviewIdReplies } from '@/services/apis/reviewsReviewIdReplies/repository';
 import { useInfiniteLoadData } from '@/services/core/useInfiniteLoadData';
 
-import {
-  deleteReviewsReviewIdReactions,
-  postReviewsReviewIdReactions,
-} from '@/services/apis/reviewsReviewIdReactions/repository';
 import { deleteReviewsReviewId } from '@/services/apis/reviewsReviewId/repository';
 import { useExecute } from '@/services/core/useExecute';
 
-import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
+import { useReaction } from './useReaction';
+import { useReviewActor } from './useReviewActor';
 
 import type { BookReviewProps } from './BookReview.types';
 import { WriteReply } from './WriteReply';
@@ -36,135 +35,60 @@ import styles from './BookReview.module.css';
 import { BookReply } from './BookReply';
 
 export const BookReview = ({
-  bookId,
   isbn,
   myRating,
   review,
   onReviewsRefresh,
+  onReplyCountChange,
 }: BookReviewProps) => {
-  const { isAuthenticated, user, guest } = useAuthContext();
-  const getReviewsReviewIdRepliesLoadData = useCallback(
+  const { actor, context } = useReviewActor();
+  const reaction = useReaction({ reviewId: review.reviewId }, review);
+  const [replyCount, setReplyCount] = useState(review.replyCount);
+  const getReplies = useCallback(
     async ({ pageParam }: { pageParam: number }) => {
-      return getReviewsReviewIdReplies({ reviewId: review.reviewId, page: pageParam });
+      if (!replyCount) return;
+      return getReviewsReviewIdReplies({ reviewId: review.reviewId, page: pageParam }, context);
     },
-    [review.reviewId],
+    [review.reviewId, replyCount, context],
   );
 
   const {
-    status: { data: repliesDataAll },
-    refetch: refetchGetReplies,
+    status: { data: replies, status: repliesStatus },
+    refetch: refetchReplies,
     fetchNextPage,
   } = useInfiniteLoadData({
-    queryFn: getReviewsReviewIdRepliesLoadData,
+    queryFn: getReplies,
     initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      return lastPage?.nextPage || 1;
+    getNextPageParam: (page) => page?.nextPage ?? 0,
+  });
+  const repliesData = replies?.pages.flatMap((page) => page?.items ?? []) ?? [];
+  const nextPage = replies?.pages[replies.pages.length - 1]?.nextPage;
+  const handleReplyCountChange = (delta: number) => {
+    setReplyCount((count) => count + delta);
+    onReplyCountChange(delta);
+  };
+
+  const { mutate: deleteReview, status: deletion } = useExecute({
+    executeFn: deleteReviewsReviewId,
+    onSuccess: () => {
+      onReviewsRefresh();
+      if (actor)
+        track('review_delete', { actor_type: actor.actorType, actor_id: actor.actorId, isbn });
     },
   });
-
-  const repliesData = (repliesDataAll?.pages ?? []).flatMap((page) => page?.items).filter(Boolean);
-
-  const extensionRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const handleScroll = async () => {
-      if (!extensionRef.current) return;
-      const { bottom } = extensionRef.current.getBoundingClientRect();
-
-      if (bottom <= window.innerHeight) {
-        if (repliesDataAll?.pages?.[repliesDataAll?.pages.length - 1]?.nextPage === null) {
-          return;
-        }
-
-        await fetchNextPage();
-      }
-    };
-    window.addEventListener('scroll', handleScroll);
-
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-    };
-  }, [repliesDataAll]);
-
-  const { mutate: deleteReview } = useExecute({
-    executeFn: deleteReviewsReviewId,
-  });
-
-  const handleClickDeleteReview = async (reviewId: number) => {
-    await deleteReview(
-      { reviewId },
-      guest?.guestToken
-        ? {
-            guestToken: guest?.guestToken,
-          }
-        : undefined,
-    );
-
-    const actorType = user?.actorType ?? guest?.actorType;
-    const actorId = user?.actorId ?? guest?.actorId;
-
-    if (!(actorType && actorId)) return;
-    track('review_delete', {
-      actor_type: actorType,
-      actor_id: actorId,
-      isbn,
-    });
-
-    onReviewsRefresh();
+  const deleting = deletion.status === 'loading';
+  const handleDelete = () => {
+    if (deleting || !window.confirm('이 감상을 삭제할까요? 삭제하면 되돌릴 수 없어요.')) return;
+    void deleteReview({ reviewId: review.reviewId }, context);
   };
 
-  const { mutate: postReviewReactionMutate } = useExecute({
-    executeFn: postReviewsReviewIdReactions,
-  });
-  const { mutate: deleteReviewReactionMutate } = useExecute({
-    executeFn: deleteReviewsReviewIdReactions,
-  });
-
-  const handleClickReviewReaction = async () => {
-    if (!review.likedByMe) {
-      await postReviewReactionMutate({ reviewId: review.reviewId });
-    } else {
-      await deleteReviewReactionMutate({ reviewId: review.reviewId });
-    }
-
-    if (user) {
-      track('review_like', {
-        value: !review.likedByMe,
-        actor_type: user.actorType,
-        actor_id: user.actorId,
-      });
-    }
-    if (guest) {
-      track('review_like', {
-        value: !review.likedByMe,
-        actor_type: guest.actorType,
-        actor_id: guest.actorId,
-      });
-    }
-
-    await onReviewsRefresh();
-  };
-
-  const [openWriteReply, setOpenWriteReply] = useState(false);
+  const [replyEditor, setReplyEditor] = useState<'open' | 'collapsed' | null>(null);
+  const openWriteReply = replyEditor === 'open';
   const handleClickToggleWriteReply = () => {
-    if (!openWriteReply) {
-      setOpenWriteReply(true);
-
-      if (user) {
-        track('reply_write_open', { actor_type: user.actorType, actor_id: user.actorId, isbn });
-      }
-      if (guest) {
-        track('reply_write_open', { actor_type: guest.actorType, actor_id: guest.actorId, isbn });
-      }
-    } else {
-      setOpenWriteReply(false);
+    setReplyEditor(openWriteReply ? 'collapsed' : 'open');
+    if (!openWriteReply && actor) {
+      track('reply_write_open', { actor_type: actor.actorType, actor_id: actor.actorId, isbn });
     }
-  };
-  const handleClickCloseWriteReply = () => {
-    setOpenWriteReply(false);
-  };
-  const handleReplyWritten = async () => {
-    await refetchGetReplies();
-    handleClickCloseWriteReply();
   };
 
   const handleClickAvatar = (unavailable: boolean) => {
@@ -179,18 +103,14 @@ export const BookReview = ({
   };
 
   const [dialog, setDialog] = useState<'UpdateReviewDialog' | 'AlertDialog' | null>(null);
+  useDialogForward('edit-review', (selected) => {
+    if (review.author.mine && selected === String(review.reviewId)) setDialog('UpdateReviewDialog');
+  });
   const handleOpenDialog = (dialog: 'UpdateReviewDialog' | 'AlertDialog') => {
     setDialog(dialog);
-
-    const actorType = user?.actorType ?? guest?.actorType;
-    const actorId = user?.actorId ?? guest?.actorId;
-
-    if (!(actorType && actorId)) return;
-    track('review_update_open', {
-      actor_type: actorType,
-      actor_id: actorId,
-      isbn,
-    });
+    if (actor && dialog === 'UpdateReviewDialog') {
+      track('review_update_open', { actor_type: actor.actorType, actor_id: actor.actorId, isbn });
+    }
   };
   const handleCloseDialog = () => {
     setDialog(null);
@@ -202,7 +122,6 @@ export const BookReview = ({
         return (
           <UpdateReviewDialog
             isbn={isbn}
-            bookId={bookId}
             myRating={myRating}
             review={review}
             onReviewUpdated={onReviewsRefresh}
@@ -243,6 +162,7 @@ export const BookReview = ({
               <AuthorAvatar author={review.author} onActivate={handleClickAvatar} />
             </Shell.Leading>
             <Shell.Content
+              className={styles.author}
               title={review.author.displayName}
               content={new Date(review.createdAt).toLocaleDateString('ko-KR')}
             />
@@ -250,7 +170,12 @@ export const BookReview = ({
               <Shell.Trailing>
                 <DropdownMenu
                   trigger={
-                    <IconButton>
+                    <IconButton
+                      type="button"
+                      size="large"
+                      aria-label="감상 메뉴"
+                      disabled={deleting}
+                    >
                       <Icon.EllipsisIcon />
                     </IconButton>
                   }
@@ -263,9 +188,7 @@ export const BookReview = ({
                     },
                     {
                       text: '삭제',
-                      onClick: () => {
-                        handleClickDeleteReview(review.reviewId);
-                      },
+                      onClick: handleDelete,
                     },
                   ]}
                 />
@@ -292,48 +215,78 @@ export const BookReview = ({
             shape="link"
             variant="ghost"
             leading={
-              review.likedByMe ? (
+              reaction.likedByMe ? (
                 <Icon.HeartOnIcon color="secondary" />
               ) : (
                 <Icon.HeartOffIcon color="secondary" />
               )
             }
-            disabled={!isAuthenticated}
-            onClick={handleClickReviewReaction}
+            aria-label={'감상 좋아요 ' + reaction.likeCount}
+            aria-pressed={reaction.likedByMe}
+            disabled={deleting || reaction.disabled}
+            onClick={() => reaction.toggle()}
           >
-            좋아요 {review.likeCount}
+            좋아요 {reaction.likeCount}
           </Button>
           <Button
             shape="link"
             variant="ghost"
             leading={<Icon.CommentIcon color="secondary" />}
+            aria-expanded={openWriteReply}
             onClick={handleClickToggleWriteReply}
           >
-            답글 {review.replyCount}
+            답글 {replyCount}
           </Button>
         </Entry.Footer>
+        {deletion.status === 'error' && (
+          <p className={styles.error} role="alert">
+            감상을 삭제하지 못했어요. 다시 시도해 주세요.
+          </p>
+        )}
+        {reaction.failed && (
+          <p className={styles.error} role="alert">
+            좋아요를 변경하지 못했어요. 다시 시도해 주세요.
+          </p>
+        )}
       </Entry.Main>
-      {(!!repliesData?.length || openWriteReply) && (
-        <Entry.Extension ref={extensionRef}>
-          {openWriteReply && (
-            <WriteReply
-              isbn={isbn}
-              reviewId={review.reviewId}
-              onReplyWritten={handleReplyWritten}
-            />
-          )}
-          {repliesData.map((reply) => {
-            return (
-              <BookReply
-                key={reply.replyId}
-                reply={reply}
-                showSpoilerVisible={showSpoilerVisible}
-                onShowSpoiler={handleClickShowSpoiler}
-                onRefetchGetReplies={refetchGetReplies}
-                onClickAvatar={handleClickAvatar}
+      {(replyCount > 0 || replyEditor) && (
+        <Entry.Extension>
+          {replyEditor && (
+            <div hidden={!openWriteReply}>
+              <WriteReply
+                isbn={isbn}
+                reviewId={review.reviewId}
+                onSaved={() => {
+                  setReplyEditor(null);
+                  handleReplyCountChange(1);
+                }}
+                onClose={() => setReplyEditor(null)}
               />
-            );
-          })}
+            </div>
+          )}
+          {repliesData.map((reply) => (
+            <BookReply
+              key={reply.replyId}
+              isbn={isbn}
+              reply={reply}
+              showSpoilerVisible={showSpoilerVisible}
+              onShowSpoiler={handleClickShowSpoiler}
+              onDeleted={() => handleReplyCountChange(-1)}
+              onClickAvatar={handleClickAvatar}
+            />
+          ))}
+          {repliesStatus === 'error' ? (
+            <div className={styles.error} role="alert">
+              답글을 불러오지 못했어요.
+              <Button variant="secondary" onClick={replies ? fetchNextPage : refetchReplies}>
+                다시 시도
+              </Button>
+            </div>
+          ) : nextPage ? (
+            <Button variant="ghost" disabled={repliesStatus === 'loading'} onClick={fetchNextPage}>
+              답글 더 보기
+            </Button>
+          ) : null}
         </Entry.Extension>
       )}
       {dialogElement}

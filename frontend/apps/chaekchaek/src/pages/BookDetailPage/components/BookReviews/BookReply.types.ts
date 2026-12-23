@@ -19,6 +19,6 @@ export type BookReplyProps = {
   reply: BookReply;
   showSpoilerVisible: boolean;
   onShowSpoiler: () => void;
-  onRefetchGetReplies: () => void;
+  onDeleted: () => void;
   onClickAvatar: (unavailable: boolean) => void;
 };

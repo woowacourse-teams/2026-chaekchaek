@@ -1,5 +1,7 @@
 export type WriteReplyProps = {
   isbn: string;
-  reviewId: number;
-  onReplyWritten: () => void | Promise<void>;
-};
+  onClose: () => void;
+} & (
+  | { reviewId: number; reply?: never; onSaved: () => void }
+  | { reply: { replyId: number; content: string }; onSaved: (content: string) => void }
+);

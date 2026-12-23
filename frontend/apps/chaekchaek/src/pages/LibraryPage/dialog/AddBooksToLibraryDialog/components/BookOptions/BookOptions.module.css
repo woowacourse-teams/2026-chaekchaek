@@ -1,0 +1,21 @@
+.row:global(.ui-List-Item) {
+  padding: 0;
+}
+.option:global(.ui-Checkbox) {
+  width: 100%;
+  padding: 12px 4px;
+  box-sizing: border-box;
+}
+.details {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: normal;
+}
+.description {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}

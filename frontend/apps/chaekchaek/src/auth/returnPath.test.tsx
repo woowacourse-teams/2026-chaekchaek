@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -102,4 +103,52 @@ it('회원 조회가 실패해도 서재에서 다른 탭으로 이동할 수 �
   expect(screen.getByRole('link', { name: '발견' })).toHaveAttribute('href', '/books');
   expect(screen.getByRole('button', { name: '다시 확인하기' })).toBeEnabled();
   expect(screen.queryByText('회원 서재')).toBeNull();
+});
+
+it('콜백에서 일시적으로 회원 조회에 실패해도 원래 목적지를 보존하고 재조회한다', async () => {
+  const user = userEvent.setup();
+  sessionStorage.setItem('chaekchaek.loginReturn', '/libraries/12');
+  const me = ENV.APP_API_URL + '/api/v1/members/me';
+  server.use(
+    http.get(me, () => new HttpResponse(null, { status: 503 }), { once: true }),
+    http.get(me, () => HttpResponse.json(defaultLoggedAuthContextValue.user)),
+  );
+  render(
+    <MemoryRouter initialEntries={['/oauth/callback']}>
+      <AuthProvider>
+        <Routes>
+          <Route path="/oauth/callback" element={<OauthPage />} />
+          <Route path="/libraries/12" element={<p>원래 책장</p>} />
+        </Routes>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent('로그인 상태를 확인하지 못했어요');
+  expect(sessionStorage.getItem('chaekchaek.loginReturn')).toBe('/libraries/12');
+  await user.click(screen.getByRole('button', { name: '다시 확인하기' }));
+  expect(await screen.findByText('원래 책장')).toBeVisible();
+  expect(sessionStorage.getItem('chaekchaek.loginReturn')).toBeNull();
+});
+
+it('콜백에서 로그인 세션을 찾지 못하면 로그인이나 홈을 선택하게 한다', async () => {
+  server.use(
+    http.get(ENV.APP_API_URL + '/api/v1/members/me', () => new HttpResponse(null, { status: 401 })),
+    http.post(
+      ENV.APP_API_URL + '/api/v1/auth/reissue',
+      () => new HttpResponse(null, { status: 401 }),
+    ),
+    http.post(ENV.APP_API_URL + '/api/v1/auth/guest-token', () =>
+      HttpResponse.json({ guestToken: 'test' }),
+    ),
+  );
+  render(
+    <MemoryRouter initialEntries={['/oauth/callback']}>
+      <AuthProvider>
+        <OauthPage />
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent('로그인이 유지되지 않았어요');
+  expect(screen.getByRole('link', { name: '다시 로그인하기' })).toHaveAttribute('href', '/login');
+  expect(screen.getByRole('link', { name: '홈으로 돌아가기' })).toHaveAttribute('href', '/intro');
 });

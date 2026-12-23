@@ -1,3 +1,12 @@
+.error {
+  margin: 12px 0 0;
+  text-align: center;
+  word-break: keep-all;
+  color: inherit;
+  line-height: 1.5;
+  font-size: 14px;
+}
+
 .root {
   height: 56px;
   gap: 4px;

@@ -7,10 +7,11 @@ import {
 
 import type { GetReviewsReviewIdReplies } from './repository.types';
 
-export const getReviewsReviewIdReplies: GetReviewsReviewIdReplies = async (model) => {
+export const getReviewsReviewIdReplies: GetReviewsReviewIdReplies = async (model, context) => {
   const { page, reviewId } = mapGetReviewsReviewIdRepliesModelToRequestDTO(model);
 
   const responseDTO = await fetcher.getReviewsReviewIdReplies({
+    headers: createRepositoryRequestHeaders(context),
     query: { page },
     pathParams: [{ name: 'reviewId', value: reviewId }],
   });
@@ -27,13 +28,10 @@ import type { PostReviewsReviewIdReplies } from './repository.types';
 export const postReviewsReviewIdReplies: PostReviewsReviewIdReplies = async (model, context) => {
   const { reviewId, content } = mapPostReviewsReviewIdRepliesModelToRequestDTO(model);
 
-  const { guestToken } = context ?? {};
-  const headers = createRepositoryRequestHeaders({ guestToken });
-
   const responseDTO = await fetcher.postReviewsReviewIdReplies({
+    headers: createRepositoryRequestHeaders(context),
     pathParams: [{ name: 'reviewId', value: reviewId }],
     data: { content },
-    headers,
   });
 
   return mapPostReviewsReviewIdRepliesResponseDTOToModel(responseDTO);

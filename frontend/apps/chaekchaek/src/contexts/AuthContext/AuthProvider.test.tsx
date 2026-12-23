@@ -87,6 +87,64 @@ describe('AuthProvider', () => {
       },
     );
 
+    const existingGuest: GuestData = {
+      guestToken: 'original-guest',
+      nickname: '기존 게스트',
+      expiresAt: '2030-12-01T00:00:00Z',
+      actorId: 1,
+      actorType: 'GUEST',
+    };
+    const replacement = { ...existingGuest, actorId: 2, guestToken: 'new-guest' };
+    const guestUrl = ENV.APP_API_URL + '/api/v1/auth/guest-token';
+
+    it.each([
+      ['네트워크 단절', () => HttpResponse.error()],
+      ['서버 오류', () => HttpResponse.json({}, { status: 503 })],
+      [
+        '게스트 토큰과 무관한 401',
+        () => HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 }),
+      ],
+    ] as const)('게스트 조회 중 %s 발생 시 기존 기록과 토큰을 보존한다', async (_, response) => {
+      localStorage.setItem('guest', JSON.stringify(existingGuest));
+      const checked = vi.fn();
+      const issue = vi.fn();
+      server.use(
+        http.get(guestUrl, () => {
+          checked();
+          return response();
+        }),
+        http.post(guestUrl, () => {
+          issue();
+          return HttpResponse.json(replacement);
+        }),
+      );
+      const { result } = renderHook(() => useAuthContext(), { wrapper: AuthProvider });
+      await waitFor(() => expect(checked).toHaveBeenCalledOnce());
+      expect(issue).not.toHaveBeenCalled();
+      expect(result.current.guest).toEqual(existingGuest);
+      expect(localStorage.getItem('guest')).toBe(JSON.stringify(existingGuest));
+    });
+
+    it.each(['INVALID_GUEST_TOKEN', 'UNUSABLE_GUEST_TOKEN'])(
+      '%s 응답이면 회원 세션을 다시 요청하지 않고 새 게스트를 발급한다',
+      async (code) => {
+        localStorage.setItem('guest', JSON.stringify(existingGuest));
+        const reissue = vi.fn();
+        server.use(
+          http.post(ENV.APP_API_URL + '/api/v1/auth/reissue', () => {
+            reissue();
+            return HttpResponse.json({}, { status: 401 });
+          }),
+          http.get(guestUrl, () => HttpResponse.json({ code }, { status: 401 })),
+          http.post(guestUrl, () => HttpResponse.json(replacement)),
+        );
+        const { result } = renderHook(() => useAuthContext(), { wrapper: AuthProvider });
+        await waitFor(() => expect(result.current.guest).toEqual(replacement));
+        expect(reissue).toHaveBeenCalledOnce();
+        expect(localStorage.getItem('guest')).toBe(JSON.stringify(replacement));
+      },
+    );
+
     it('사용자가 guest 로그인을 한 경우 게스트로 인증된 상태로 게스트 정보를 제공한다', async () => {
       const guest: GuestData = {
         guestToken: 'existing-guest-token',

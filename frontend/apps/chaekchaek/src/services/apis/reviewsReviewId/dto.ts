@@ -12,7 +12,7 @@ export interface PatchReviewsReviewIdRequestDto {
   pathParams: [{ name: 'reviewId'; value: number }];
   data: {
     isSpoiler?: boolean | undefined;
-    quote?: string | undefined;
+    quote?: string | null | undefined;
     content: string;
   };
   headers?: RequestHeaders;

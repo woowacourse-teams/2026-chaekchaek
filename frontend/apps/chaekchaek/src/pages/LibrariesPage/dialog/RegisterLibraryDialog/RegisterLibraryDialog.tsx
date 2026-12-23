@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button, Dialog, Field, Input } from '@chaekchaek/design-system';
 
 import { useFormValues } from '@/hooks/useFormValues';
@@ -24,6 +24,7 @@ export const RegisterLibraryDialog = ({
     validate: validateLibrary,
   });
 
+  const [submittedName, setSubmittedName] = useState('');
   const { status, mutate: postLibrariesMutate } = useExecute({
     executeFn: postLibraries,
     onSuccess: async () => {
@@ -36,9 +37,16 @@ export const RegisterLibraryDialog = ({
   const submitting = status.status === 'loading' || status.status === 'success';
   const showError = !isValid && (blur.name || values.name.length > 0);
 
+  const duplicate =
+    status.error &&
+    typeof status.error === 'object' &&
+    'code' in status.error &&
+    status.error.code === 'LIBRARY_NAME_ALREADY_EXISTS';
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!isValid || submitting) return;
+    setSubmittedName(values.name);
     void postLibrariesMutate({ name: values.name });
   };
 
@@ -77,9 +85,11 @@ export const RegisterLibraryDialog = ({
                   {errors.name.find(({ valid }) => !valid)?.message}
                 </Field.Description>
               )}
-              {status.status === 'error' && (
+              {status.status === 'error' && submittedName === values.name && (
                 <Field.Description role="alert">
-                  책장을 만들지 못했어요. 다시 시도해 주세요.
+                  {duplicate
+                    ? '같은 이름의 책장이 있어요. 다른 이름을 입력해 주세요.'
+                    : '책장을 만들지 못했어요. 다시 시도해 주세요.'}
                 </Field.Description>
               )}
             </Field>

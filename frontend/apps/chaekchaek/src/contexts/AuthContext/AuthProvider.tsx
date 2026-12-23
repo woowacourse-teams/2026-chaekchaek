@@ -4,13 +4,23 @@ import { getMembersMe } from '@/services/apis/membersMe/repository';
 import { useLoadData } from '@/services/core/useLoadData';
 import { postAuthGuestToken, getAuthGuestToken } from '@/services/apis/authGuestToken/repository';
 import { postAuthGuestTokenRefresh } from '@/services/apis/authGuestTokenRefresh/repository';
-import { useExecute } from '@/services/core/useExecute';
 import { RequestAjaxError } from '@/services/core/http/requestAjaxError';
 
 import { authContext } from './AuthContext';
 import type { Props, UserData, GuestData } from './AuthContext.types';
 
 const RENEWABLE_BEFORE_MS = 14 * 24 * 60 * 60 * 1000;
+
+function isInvalidGuestToken(error: unknown) {
+  if (!(error instanceof RequestAjaxError) || error.status !== 401) return false;
+  const { data } = error;
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    'code' in data &&
+    (data.code === 'INVALID_GUEST_TOKEN' || data.code === 'UNUSABLE_GUEST_TOKEN')
+  );
+}
 
 const canRenew = (expiresAt: string) => {
   const remaining = new Date(expiresAt).getTime() - Date.now();
@@ -56,7 +66,7 @@ export const AuthProvider = ({ children }: Props) => {
       throw error;
     }
   }, []);
-  const { status: membersMeStatus } = useLoadData({
+  const { status: membersMeStatus, refetch: retryAuth } = useLoadData({
     queryFn: getMembersMeLoadData,
   });
 
@@ -66,51 +76,46 @@ export const AuthProvider = ({ children }: Props) => {
     persistGuest(guestData);
   }, []);
 
-  const { mutate: postAuthGuestTokenMutate } = useExecute({
-    executeFn: postAuthGuestToken,
-    onSuccess: updateGuestAccount,
-  });
-
-  const { mutate: postAuthGuestTokenRefreshMutate } = useExecute({
-    executeFn: postAuthGuestTokenRefresh,
-    onSuccess: updateGuestAccount,
-  });
-
   const logoutGuest = () => {
     setGuest(null);
     persistGuest(null);
   };
 
   useEffect(() => {
-    const initializeAuth = async () => {
-      if (membersMeStatus.data) {
-        updateAccount(membersMeStatus.data);
-        logoutGuest();
+    if (membersMeStatus.status !== 'success') return;
+    if (membersMeStatus.data) {
+      updateAccount(membersMeStatus.data);
+      logoutGuest();
+      return;
+    }
+
+    let cancelled = false;
+    const initializeGuest = async () => {
+      if (!guest) return postAuthGuestToken({});
+      const context = { guestToken: guest.guestToken };
+      let latestGuest;
+      try {
+        latestGuest = await getAuthGuestToken({}, context);
+      } catch (error) {
+        if (!cancelled && isInvalidGuestToken(error)) return postAuthGuestToken({});
         return;
       }
-
-      if (membersMeStatus.status === 'success' && !membersMeStatus.data) {
-        if (guest === null) {
-          return postAuthGuestTokenMutate({});
-        }
-
-        try {
-          const latestGuest = await getAuthGuestToken({}, { guestToken: guest.guestToken });
-
-          const newGuestData = { ...latestGuest, guestToken: guest.guestToken };
-
-          updateGuestAccount(newGuestData);
-
-          if (canRenew(latestGuest.expiresAt)) {
-            postAuthGuestTokenRefreshMutate({}, { guestToken: guest.guestToken });
-          }
-        } catch {
-          postAuthGuestTokenMutate({});
-        }
-      }
+      if (cancelled) return;
+      updateGuestAccount({ ...latestGuest, ...context });
+      if (canRenew(latestGuest.expiresAt)) return postAuthGuestTokenRefresh({}, context);
+      return undefined;
     };
 
-    initializeAuth();
+    void initializeGuest()
+      .then((nextGuest) => {
+        if (!cancelled && nextGuest) updateGuestAccount(nextGuest);
+      })
+      .catch(() => {
+        // 발급 또는 갱신 실패 시 기존 기록에 접근할 수 있도록 저장된 토큰을 보존한다.
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [membersMeStatus]);
 
   const isCheckingAuth =
@@ -123,13 +128,23 @@ export const AuthProvider = ({ children }: Props) => {
     () => ({
       isCheckingAuth,
       authFailed,
+      retryAuth,
       isAuthenticated,
       user,
       updateAccount,
       guest,
       updateGuestAccount,
     }),
-    [isCheckingAuth, authFailed, isAuthenticated, user, updateAccount, guest, updateGuestAccount],
+    [
+      isCheckingAuth,
+      authFailed,
+      retryAuth,
+      isAuthenticated,
+      user,
+      updateAccount,
+      guest,
+      updateGuestAccount,
+    ],
   );
 
   return <authContext.Provider value={value}>{children}</authContext.Provider>;

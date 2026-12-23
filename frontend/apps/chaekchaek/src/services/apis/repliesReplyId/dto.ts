@@ -1,11 +1,14 @@
 import type { ResponseDto } from '@/services/apis/api.types';
+import type { RequestHeaders } from '@/services/context/requestHeaders';
 
 export interface DeleteRepliesReplyIdRequestDto {
+  headers?: RequestHeaders;
   pathParams: [{ name: 'replyId'; value: number }];
 }
 
 export type DeleteRepliesReplyIdResponseDto = ResponseDto<undefined>;
 export interface PatchRepliesReplyIdRequestDto {
+  headers?: RequestHeaders;
   pathParams: [{ name: 'replyId'; value: number }];
   data: { content: string };
 }

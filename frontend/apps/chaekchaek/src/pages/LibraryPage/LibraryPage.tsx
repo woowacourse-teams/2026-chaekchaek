@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ComponentProps } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { DragDropProvider } from '@dnd-kit/react';
-import { isSortable } from '@dnd-kit/react/sortable';
-
-type DragEndEvent = Parameters<
-  NonNullable<ComponentProps<typeof DragDropProvider>['onDragEnd']>
->[0];
+import {
+  moveOnDrop,
+  useLibraryOrder,
+  type DragEndEvent,
+} from '@/pages/LibrariesPage/useLibraryOrder';
 
 import {
   Button,
@@ -32,6 +31,8 @@ import { Header } from '@/frames';
 import { Main } from '@/frames';
 import { Container } from '@/frames/Container';
 
+import { useDialogForward } from '@/hooks/useDialogForward';
+import styles from './LibraryPage.module.css';
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
 
 import { getLibrariesLibraryId } from '@/services/apis/librariesLibraryId/repository';
@@ -72,18 +73,6 @@ const canDeleteLibrary = ({ isDefault }: { isDefault: boolean }): boolean => {
 
 import { Sortable } from './components/Sortable/Sortable';
 
-const move = <T,>(array: T[], from: number, to: number): T[] => {
-  const result = [...array];
-
-  const [item] = result.splice(from, 1);
-
-  if (item === undefined) return array;
-
-  result.splice(to, 0, item);
-
-  return result;
-};
-
 export const LibraryPage = () => {
   const { user, updateAccount } = useAuthContext();
 
@@ -96,45 +85,18 @@ export const LibraryPage = () => {
   }, [libraryId]);
 
   const {
-    status: { data: libraryItemsData },
+    status: { data: libraryItemsData, status: loadStatus },
     refetch: refetchGetLibrary,
   } = useLoadData({
     queryFn: getLibrariesLibraryIdLoadData,
   });
 
-  const [orderedBookIds, setOrderedBookIds] = useState<number[] | null>(null);
-
-  useEffect(() => {
-    if (!libraryItemsData) return;
-    setOrderedBookIds(libraryItemsData.items.map((item) => item.bookId));
-  }, [libraryItemsData]);
-
-  const books = useMemo(() => {
-    if (!libraryItemsData) return [];
-
-    if (!orderedBookIds) return libraryItemsData.items;
-
-    const bookMap = new Map(libraryItemsData.items.map((book) => [book.bookId, book]));
-
-    return orderedBookIds.map((id) => bookMap.get(id)).filter((book) => book !== undefined);
-  }, [libraryItemsData, orderedBookIds]);
-
-  const [isCopied, setIsCopied] = useState(false);
-
-  useEffect(() => {
-    const TIME_OUT = 1500;
-    if (isCopied)
-      setTimeout(() => {
-        setIsCopied(false);
-      }, TIME_OUT);
-  }, [isCopied]);
-
-  const handleCopyLink = async () => {
-    const memberLibraryLink = `${window.location.origin}/members/${user?.memberId}/libraries/${libraryId}`;
-    await navigator.clipboard.writeText(memberLibraryLink);
-
-    setIsCopied(true);
-  };
+  const {
+    ordered: books,
+    saveOrder,
+    saving,
+    failed,
+  } = useLibraryOrder(libraryItemsData?.items, refetchGetLibrary);
 
   const { status: anonymityStatus, mutate: updateAnonymity } = useExecute({
     executeFn: patchMembersMeAnonymity,
@@ -196,51 +158,39 @@ export const LibraryPage = () => {
     track('library_end_edit');
   };
 
-  const { mutate: deleteBookMutate } = useExecute({
+  const { status: deleteStatus, mutate: deleteBookMutate } = useExecute({
     executeFn: deleteLibrariesLibraryIdBooksBookId,
+    onSuccess: () => {
+      track('library_remove');
+      void refetchGetLibrary();
+    },
   });
-
-  const handleClickDeleteBook = async (bookId: number) => {
-    await deleteBookMutate({ libraryId: Number(libraryId), bookId });
-
-    track('library_remove');
-
-    await refetchGetLibrary();
-  };
+  const busy = saving || deleteStatus.status === 'loading';
 
   const navigate = useNavigate();
   const handleGoToLibraries = async () => {
-    navigate(ROUTES.LIBRARIES);
+    navigate(ROUTES.LIBRARIES, { replace: true });
   };
 
-  const { mutate: patchBookOrderMutate } = useExecute({
-    executeFn: patchLibrariesLibraryIdBooksOrder,
-  });
-
-  const handleDragEnd = async (event: DragEndEvent) => {
-    if (!libraryItemsData) return;
-
-    const { source } = event.operation;
-    if (!source || !isSortable(source)) return;
-
-    const { initialIndex, index } = source;
-    if (initialIndex === index) return;
-
-    const reorderedBooks = move(libraryItemsData?.items, initialIndex, index);
-
-    const reorderBooksId = reorderedBooks.map((item) => item.bookId);
-
-    await patchBookOrderMutate({
-      libraryId: Number(libraryId),
-      bookIds: reorderBooksId,
-    });
-
-    track('library_reorder_book');
-
-    setOrderedBookIds(reorderBooksId);
+  const handleDragEnd = (event: DragEndEvent) => {
+    if (busy) return;
+    const next = moveOnDrop(books, event);
+    if (!next) return;
+    void saveOrder(
+      next,
+      () =>
+        patchLibrariesLibraryIdBooksOrder({
+          libraryId: Number(libraryId),
+          bookIds: next.map(({ bookId }) => bookId),
+        }),
+      'library_reorder_book',
+    );
   };
 
   const [dialog, setDialog] = useState<LibraryPageDialogType | null>(null);
+  useDialogForward('add-books', (id) => {
+    if (id === libraryId && !busy) setDialog('AddBooksToLibraryDialog');
+  });
   const handleOpenDialog = (dialog: LibraryPageDialogType) => {
     setDialog(dialog);
   };
@@ -277,7 +227,7 @@ export const LibraryPage = () => {
           libraryItemsData && (
             <ShareLibraryImageDialog
               libraryName={libraryItemsData.name}
-              imgs={libraryItemsData?.items.map((item) => {
+              imgs={books.map((item) => {
                 return {
                   title: item.title,
                   spine: item.spineImageUrl,
@@ -323,6 +273,27 @@ export const LibraryPage = () => {
   };
 
   const dialogElement = renderDialog(dialog);
+  if (!libraryItemsData) {
+    return (
+      <Layout>
+        <Header />
+        <Main>
+          <Container>
+            {loadStatus === 'error' ? (
+              <div role="alert">
+                책장을 불러오지 못했어요.
+                <Button onClick={() => void refetchGetLibrary()}>다시 불러오기</Button>
+                <Link to={ROUTES.LIBRARIES}>내 서재로 돌아가기</Link>
+              </div>
+            ) : (
+              <p role="status">책장을 불러오고 있어요.</p>
+            )}
+          </Container>
+        </Main>
+        {dialogElement}
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
@@ -333,7 +304,9 @@ export const LibraryPage = () => {
             <Title
               level="main"
               sx={{ mb: 14 }}
-              description={`${libraryItemsData?.name} 책장 ${libraryItemsData?.totalCount}권`}
+              description={
+                libraryItemsData && `${libraryItemsData.name} 책장 ${libraryItemsData.totalCount}권`
+              }
               trailing={
                 <>
                   {user !== null && (
@@ -364,6 +337,7 @@ export const LibraryPage = () => {
                   )}
 
                   <IconButton
+                    disabled={busy}
                     aria-label="책장 더보기"
                     variant="secondary"
                     onClick={handleClickManageLibrary}
@@ -375,12 +349,19 @@ export const LibraryPage = () => {
             >
               {libraryItemsData?.name}
             </Title>
-            {libraryItemsData !== null && !!libraryItemsData?.items.length && (
-              <Showcase>
+            {failed && <p role="alert">책 순서를 저장하지 못했어요. 순서를 다시 확인해 주세요.</p>}
+            {books.length > 0 && (
+              <Showcase role="region" aria-label="책등">
                 <DragDropProvider onDragEnd={handleDragEnd}>
                   {books.map((item, index) => {
                     return (
-                      <Sortable key={item.bookId} id={item.bookId} index={index}>
+                      <Sortable
+                        key={item.bookId}
+                        id={item.bookId}
+                        index={index}
+                        disabled={busy}
+                        aria-label={`${item.title} 순서 변경`}
+                      >
                         <ConstrainedImgBox
                           {...(!!item.spineImageUrl && {
                             img: item.spineImageUrl,
@@ -389,7 +370,7 @@ export const LibraryPage = () => {
                             <ImageGradientBackground
                               img={item.coverImageUrl}
                               width="40px"
-                              height={`${booksHeight[index]}px`}
+                              height={`${booksHeight[index % booksHeight.length]}px`}
                             >
                               <ResponsiveText sx={{ mt: 4 }} direction="vertical">
                                 {item.title}
@@ -397,7 +378,7 @@ export const LibraryPage = () => {
                             </ImageGradientBackground>
                           }
                           maxWidth="40px"
-                          height={`${booksHeight[index]}px`}
+                          height={`${booksHeight[index % booksHeight.length]}px`}
                         />
                       </Sortable>
                     );
@@ -406,7 +387,7 @@ export const LibraryPage = () => {
               </Showcase>
             )}
 
-            {libraryItemsData !== null && !libraryItemsData?.items.length && (
+            {!books.length && (
               <Surface
                 sx={{ mt: 14 }}
                 variant="dashed"
@@ -418,20 +399,15 @@ export const LibraryPage = () => {
             )}
 
             <Title sx={{ mt: 8 }} level="detail">
-              <Button variant="primary" sx={{ mr: 4 }} onClick={handleClickAddBook}>
+              <Button variant="primary" sx={{ mr: 4 }} disabled={busy} onClick={handleClickAddBook}>
                 <Icon.PlusIcon color="inverse" />책 담기
               </Button>
-              {/* <IconButton variant="ghost" size="large" sx={{ mr: 2 }} onClick={handleCopyLink}>
-                {isCopied ? (
-                  <Icon.CheckAnimatedIcon size="large" />
-                ) : (
-                  <Icon.UploadIcon size="large" />
-                )}
-              </IconButton> */}
               <IconButton
                 variant="ghost"
                 size="large"
                 sx={{ mr: 2 }}
+                aria-label="책장 이미지 저장"
+                disabled={busy}
                 onClick={handleCLickShareImage}
               >
                 <Icon.DownloadIcon size="large" />
@@ -460,15 +436,21 @@ export const LibraryPage = () => {
 
             <Divider sx={{ mt: 4 }} />
 
-            {!libraryItemsData?.items.length && (
-              <Notice height={500}>이 책장에 등록된 책이 없습니다.</Notice>
-            )}
+            {!books.length && <Notice height={500}>이 책장에 등록된 책이 없습니다.</Notice>}
 
+            {isEditing && deleteStatus.status === 'error' && (
+              <p role="alert">책을 빼지 못했어요. 다시 시도해 주세요.</p>
+            )}
             <DragDropProvider onDragEnd={handleDragEnd}>
               <List columns={2}>
                 {books.map((item, index) => {
                   return (
-                    <Sortable key={item.bookId} id={item.bookId} index={index}>
+                    <Sortable
+                      key={item.bookId}
+                      id={item.bookId}
+                      index={index}
+                      disabled={busy || isEditing}
+                    >
                       <List.Item>
                         <List.Item.Leading>
                           <Link to={`/books/${item.isbn13}`}>
@@ -477,24 +459,32 @@ export const LibraryPage = () => {
                         </List.Item.Leading>
                         <List.Item.Content
                           title={<>{item.title}</>}
-                          content={item.authors?.join(' · ')}
+                          content={item.authors?.join(', ')}
                         />
 
                         <List.Item.Trailing>
                           {isEditing ? (
                             <IconButton
+                              disabled={busy}
                               aria-label="빼기"
                               onClick={() => {
-                                handleClickDeleteBook(item.bookId);
+                                void deleteBookMutate({
+                                  libraryId: Number(libraryId),
+                                  bookId: item.bookId,
+                                });
                               }}
                             >
                               <Icon.CloseIcon color="error" />
                             </IconButton>
                           ) : (
-                            <Sortable.Handle>
-                              <IconButton edge="start">
-                                <Icon.DragHandleIcon />
-                              </IconButton>
+                            <Sortable.Handle
+                              as={IconButton}
+                              edge="start"
+                              className={styles.handle}
+                              aria-label={`${item.title} 순서 변경`}
+                              disabled={busy}
+                            >
+                              <Icon.DragHandleIcon />
                             </Sortable.Handle>
                           )}
                         </List.Item.Trailing>

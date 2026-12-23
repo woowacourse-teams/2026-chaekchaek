@@ -2,153 +2,116 @@ import { useState } from 'react';
 
 import { Button, DropdownMenu, Icon, IconButton, Shell, Surface } from '@chaekchaek/design-system';
 
+import { track } from '@/analytics/track';
 import { AuthorAvatar } from '@/shared/AuthorAvatar';
-import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
-
 import { useExecute } from '@/services/core/useExecute';
-import {
-  deleteRepliesReplyIdReactions,
-  postRepliesReplyIdReactions,
-} from '@/services/apis/repliesReplyIdReactions/repository';
-
 import { deleteRepliesReplyId } from '@/services/apis/repliesReplyId/repository';
 
-import { track } from '@/analytics/track';
-
-import { UpdateReply } from './UpdateReply';
-
+import { WriteReply } from './WriteReply';
+import { useReaction } from './useReaction';
+import { useReviewActor } from './useReviewActor';
 import type { BookReplyProps } from './BookReply.types';
+import styles from './BookReview.module.css';
 
-const SPOILER_PLACEHOLDER_REPLY = '“짹짹짹 짹짹 짹짹짹짹 짹짹.”';
+export const BookReply = ({
+  isbn,
+  reply,
+  showSpoilerVisible,
+  onShowSpoiler,
+  onDeleted,
+  onClickAvatar,
+}: BookReplyProps) => {
+  const { actor, context } = useReviewActor();
+  const reaction = useReaction({ replyId: reply.replyId }, reply);
+  const [isEditing, setIsEditing] = useState(false);
+  const [content, setContent] = useState(reply.content);
 
-export const BookReply = (props: BookReplyProps) => {
-  const { isbn, reply, showSpoilerVisible, onShowSpoiler, onRefetchGetReplies, onClickAvatar } =
-    props;
-
-  const { isAuthenticated, user, guest } = useAuthContext();
-
-  const { mutate: postReplyReactionMutate } = useExecute({
-    executeFn: postRepliesReplyIdReactions,
-  });
-  const { mutate: deleteReplyReactionMutate } = useExecute({
-    executeFn: deleteRepliesReplyIdReactions,
-  });
-
-  const handleClickReplyReaction = async ({
-    replyId,
-    likedByMe,
-  }: {
-    replyId: number;
-    likedByMe: boolean;
-  }) => {
-    if (!likedByMe) {
-      await postReplyReactionMutate({ replyId });
-    } else {
-      await deleteReplyReactionMutate({ replyId });
-    }
-
-    if (user) {
-      track('reply_like', {
-        value: !likedByMe,
-        actor_type: user.actorType,
-        actor_id: user.actorId,
-      });
-    }
-    if (guest) {
-      track('reply_like', {
-        value: !likedByMe,
-        actor_type: guest.actorType,
-        actor_id: guest.actorId,
-      });
-    }
-    await onRefetchGetReplies();
-  };
-
-  const [isEditing, setSetIsEditing] = useState(false);
   const handleStartEdit = () => {
-    setSetIsEditing(true);
-
-    const actorType = user?.actorType ?? guest?.actorType;
-    const actorId = user?.actorId ?? guest?.actorId;
-
-    if (!(actorType && actorId)) return;
-    track('reply_update_open', {
-      actor_type: actorType,
-      actor_id: actorId,
-      isbn,
-    });
+    setIsEditing(true);
+    if (actor)
+      track('reply_update_open', { actor_type: actor.actorType, actor_id: actor.actorId, isbn });
   };
 
-  const { mutate: deleteReply } = useExecute({
+  const { mutate: deleteReply, status } = useExecute({
     executeFn: deleteRepliesReplyId,
+    onSuccess: () => {
+      onDeleted();
+      if (actor)
+        track('reply_delete', { actor_type: actor.actorType, actor_id: actor.actorId, isbn });
+    },
   });
+  const deleting = status.status === 'loading';
 
-  const handleClickDeleteReply = async (replyId: number) => {
-    await deleteReply({ replyId });
-
-    const actorType = user?.actorType ?? guest?.actorType;
-    const actorId = user?.actorId ?? guest?.actorId;
-
-    if (!(actorType && actorId)) return;
-    track('reply_delete', {
-      actor_type: actorType,
-      actor_id: actorId,
-      isbn,
-    });
-
-    await onRefetchGetReplies();
+  const handleDelete = () => {
+    if (deleting || !window.confirm('이 답글을 삭제할까요? 삭제하면 되돌릴 수 없어요.')) return;
+    void deleteReply({ replyId: reply.replyId }, context);
   };
 
   if (isEditing)
-    return <UpdateReply isbn={isbn} reply={reply} onReplyUpdated={onRefetchGetReplies} />;
+    return (
+      <WriteReply
+        isbn={isbn}
+        reply={{ replyId: reply.replyId, content }}
+        onClose={() => setIsEditing(false)}
+        onSaved={(saved) => {
+          setContent(saved);
+          setIsEditing(false);
+        }}
+      />
+    );
 
   return (
-    <Surface key={reply.replyId}>
+    <Surface align="left">
       <Shell>
         <Shell.Leading>
           <AuthorAvatar author={reply.author} size="small" onActivate={onClickAvatar} />
         </Shell.Leading>
-        <Shell.Content
-          onClick={onShowSpoiler}
-          title={reply.author.displayName}
-          description={showSpoilerVisible ? reply.content : SPOILER_PLACEHOLDER_REPLY}
-        />
+        <Shell.Content className={styles.author} title={reply.author.displayName} />
         <Shell.Trailing>
           {reply.author.mine && (
             <DropdownMenu
               trigger={
-                <IconButton>
+                <IconButton type="button" size="large" aria-label="답글 메뉴" disabled={deleting}>
                   <Icon.EllipsisIcon />
                 </IconButton>
               }
               items={[
                 { text: '수정', onClick: handleStartEdit },
-                {
-                  text: '삭제',
-                  onClick: () => {
-                    handleClickDeleteReply(reply.replyId);
-                  },
-                },
+                { text: '삭제', onClick: handleDelete },
               ]}
             />
           )}
-
           <Button
-            leading={reply.likedByMe ? <Icon.HeartOnIcon /> : <Icon.HeartOffIcon />}
+            className={styles.replyLike}
+            aria-label={'답글 좋아요 ' + reaction.likeCount}
+            aria-pressed={reaction.likedByMe}
+            leading={reaction.likedByMe ? <Icon.HeartOnIcon /> : <Icon.HeartOffIcon />}
             shape="link"
             variant="ghost"
-            disabled={!isAuthenticated}
-            onClick={() => {
-              handleClickReplyReaction({
-                replyId: reply.replyId,
-                likedByMe: reply.likedByMe,
-              });
-            }}
+            disabled={deleting || reaction.disabled}
+            onClick={() => reaction.toggle()}
           >
-            {reply.likeCount}
+            {reaction.likeCount}
           </Button>
         </Shell.Trailing>
       </Shell>
+      {showSpoilerVisible ? (
+        <p className={styles.replyContent}>{content}</p>
+      ) : (
+        <Button variant="ghost" shape="link" onClick={onShowSpoiler}>
+          스포일러 답글 보기
+        </Button>
+      )}
+      {status.status === 'error' && (
+        <p className={styles.error} role="alert">
+          답글을 삭제하지 못했어요. 다시 시도해 주세요.
+        </p>
+      )}
+      {reaction.failed && (
+        <p className={styles.error} role="alert">
+          좋아요를 변경하지 못했어요. 다시 시도해 주세요.
+        </p>
+      )}
     </Surface>
   );
 };

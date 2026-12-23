@@ -1,5 +1,4 @@
 import { instance } from '@/services/core/http';
-import { createFetcherRequestHeaders } from '@/services/context/requestHeaders';
 
 import type {
   GetReviewsReviewIdRepliesRequestDto,
@@ -7,12 +6,13 @@ import type {
 } from './dto';
 
 export const getReviewsReviewIdReplies = async ({
+  headers = {},
   pathParams: [{ value: reviewId }],
   query: { page },
 }: GetReviewsReviewIdRepliesRequestDto): Promise<GetReviewsReviewIdRepliesResponseDto> => {
   const response = await instance(`/api/v1/reviews/${reviewId}/replies`, {
     method: 'get',
-    //  pathParams: [{ name: 'reviewId', value: reviewId }],
+    headers,
     query: { page },
   });
 
@@ -25,17 +25,14 @@ import type {
 } from './dto';
 
 export const postReviewsReviewIdReplies = async ({
+  headers = {},
   pathParams: [{ value: reviewId }],
   data: { content },
-  headers: { 'X-Guest-Token': guestToken } = {},
 }: PostReviewsReviewIdRepliesRequestDto): Promise<PostReviewsReviewIdRepliesResponseDto> => {
-  const requestHeaders = createFetcherRequestHeaders({ 'X-Guest-Token': guestToken });
-
   const response = await instance(`/api/v1/reviews/${reviewId}/replies`, {
     method: 'post',
-    //  pathParams: [{ name: 'reviewId', value: reviewId }]
+    headers,
     data: { content },
-    headers: requestHeaders,
   });
 
   return response.data;

@@ -222,3 +222,80 @@ it('저장 중 하나가 실패해도 나머지 요청이 끝난 뒤 재조회�
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   expect(writes.mock.calls.map(([id]) => id)).toEqual([a.libraryId, b.libraryId, a.libraryId]);
 });
+
+it('이동할 책장이 가득 차서 추가가 실패하면 재시도해도 기존 책만 삭제되지 않는다', async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  const remove = vi.fn();
+  let full = false;
+  const source = selectedLibraryResponse;
+  const target = unselectedLibraryForUnchangedSelectionResponse;
+  server.use(
+    http.get(ENV.APP_API_URL + '/api/v2/libraries', () =>
+      HttpResponse.json({
+        memberId: 3,
+        libraries: [
+          source,
+          full ? { ...target, items: [{ ...bookToRemove, isbn13: '9788951234567' }] } : target,
+        ],
+      }),
+    ),
+    http.post(ENV.APP_API_URL + '/api/v1/libraries/:id', () => {
+      full = true;
+      return new HttpResponse(null, { status: 409 });
+    }),
+    http.delete(ENV.APP_API_URL + '/api/v1/libraries/:id/books/:bookId', () => {
+      remove();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderProvider(
+    <RegisterBookToLibraryDialog book={{ isbn: bookToRemove.isbn13 }} onClose={onClose} />,
+    { auth: defaultLoggedAuthContextValue },
+  );
+  await user.click(await screen.findByRole('checkbox', { name: source.name }));
+  await user.click(screen.getByRole('checkbox', { name: target.name }));
+  await user.click(screen.getByRole('button', { name: '변경사항 저장' }));
+  await screen.findByRole('alert');
+  expect(screen.getByRole('checkbox', { name: target.name })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '변경사항 저장' })).toBeDisabled();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
+});
+
+it('저장 실패 후 재조회에서 새로 확인된 책장은 재시도 시 임의로 해제하지 않는다', async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  const remove = vi.fn();
+  let writes = 0;
+  const target = unselectedLibraryResponse;
+  const extra = unselectedLibraryForUnchangedSelectionResponse;
+  server.use(
+    http.get(ENV.APP_API_URL + '/api/v2/libraries', () =>
+      HttpResponse.json({
+        memberId: 3,
+        libraries: [target, writes ? { ...extra, items: [bookToRegister] } : extra],
+      }),
+    ),
+    http.post(
+      ENV.APP_API_URL + '/api/v1/libraries/:id',
+      () => new HttpResponse(null, { status: ++writes === 1 ? 500 : 201 }),
+    ),
+    http.delete(ENV.APP_API_URL + '/api/v1/libraries/:id/books/:bookId', () => {
+      remove();
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  renderProvider(
+    <RegisterBookToLibraryDialog book={{ isbn: bookToRegister.isbn13 }} onClose={onClose} />,
+    { auth: defaultLoggedAuthContextValue },
+  );
+  await user.click(await screen.findByText(target.name));
+  await user.click(screen.getByRole('button', { name: '이 책장에 담기' }));
+  await screen.findByRole('alert');
+  expect(screen.getByRole('checkbox', { name: extra.name })).toBeChecked();
+  await user.click(screen.getByRole('button', { name: '변경사항 저장' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  expect(writes).toBe(2);
+  expect(remove).not.toHaveBeenCalled();
+});

@@ -25,6 +25,7 @@ export const BookReviews = ({
   myRating,
   reviews,
   onReviewsRefresh,
+  onReplyCountChange,
   onSortChange,
   onFeedChange,
 }: BookReviewsProps) => {
@@ -132,11 +133,11 @@ export const BookReviews = ({
         return (
           <BookReview
             key={review.reviewId}
-            bookId={bookId}
             isbn={isbn}
             myRating={myRating}
             review={review}
             onReviewsRefresh={onReviewsRefresh}
+            onReplyCountChange={onReplyCountChange}
           />
         );
       })}

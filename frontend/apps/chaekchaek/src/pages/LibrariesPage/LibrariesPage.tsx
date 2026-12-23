@@ -1,14 +1,13 @@
 import { useDialogForward } from '@/hooks/useDialogForward';
 import { useCallback, useState } from 'react';
-import type { ComponentProps } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router-dom';
 
 import { DragDropProvider } from '@dnd-kit/react';
-import { isSortable } from '@dnd-kit/react/sortable';
-
-type DragEndEvent = Parameters<
-  NonNullable<ComponentProps<typeof DragDropProvider>['onDragEnd']>
->[0];
+import {
+  moveOnDrop,
+  useLibraryOrder,
+  type DragEndEvent,
+} from '@/pages/LibrariesPage/useLibraryOrder';
 
 import styles from './LibrariesPage.module.css';
 
@@ -66,18 +65,6 @@ type LibrariesPageDialogType =
 
 import { Sortable } from './components/Sortable/Sortable';
 
-const move = <T,>(array: T[], from: number, to: number): T[] => {
-  const result = [...array];
-
-  const [item] = result.splice(from, 1);
-
-  if (item === undefined) return array;
-
-  result.splice(to, 0, item);
-
-  return result;
-};
-
 export const LibrariesPage = () => {
   const mobile = useMobile();
   const spineHeight = mobile ? '210px' : '170px';
@@ -89,7 +76,7 @@ export const LibrariesPage = () => {
   }, [user?.memberId]);
 
   const {
-    status: { data: librariesData },
+    status: { data: librariesData, status: loadStatus },
     refetch: refetchGetLibraries,
   } = useLoadData({
     queryFn: getLibrariesLoadData,
@@ -141,58 +128,37 @@ export const LibrariesPage = () => {
     });
   };
 
-  const { mutate: patchOrderMutate } = useExecute({
-    executeFn: patchLibrariesOrder,
-  });
+  const {
+    ordered: libraries,
+    saveOrder,
+    saving,
+    failed,
+  } = useLibraryOrder(librariesData?.libraries, refetchGetLibraries);
 
-  const handleDragEndLibrary = async (event: DragEndEvent) => {
-    if (!librariesData) return;
-
-    const { source } = event.operation;
-    if (!source || !isSortable(source)) return;
-
-    const { initialIndex, index } = source;
-    if (initialIndex === index) return;
-
-    const reorderedLibraries = move(librariesData?.libraries, initialIndex, index);
-
-    const reorderLibraryIds = reorderedLibraries.map((library) => library.libraryId);
-
-    await patchOrderMutate({
-      libraryIds: reorderLibraryIds,
-    });
-
-    track('library_reorder');
+  const handleDragEndLibrary = (event: DragEndEvent) => {
+    const next = moveOnDrop(libraries, event);
+    if (!next) return;
+    void saveOrder(
+      next,
+      () => patchLibrariesOrder({ libraryIds: next.map(({ libraryId }) => libraryId) }),
+      'library_reorder',
+    );
   };
 
-  const { mutate: patchBookOrderMutate } = useExecute({
-    executeFn: patchLibrariesLibraryIdBooksOrder,
-  });
-
-  const handleDragEndBook = async (event: DragEndEvent, libraryId: number) => {
-    if (!librariesData) return;
-
-    const { source } = event.operation;
-    if (!source || !isSortable(source)) return;
-
-    const { initialIndex, index } = source;
-    if (initialIndex === index) return;
-
-    const libraryItemsData = librariesData.libraries.find(
-      (library) => library.libraryId === libraryId,
+  const handleDragEndBook = (event: DragEndEvent, libraryId: number) => {
+    const library = libraries.find((item) => item.libraryId === libraryId);
+    if (!library) return;
+    const items = moveOnDrop(library.items, event);
+    if (!items) return;
+    void saveOrder(
+      libraries.map((item) => (item === library ? { ...library, items } : item)),
+      () =>
+        patchLibrariesLibraryIdBooksOrder({
+          libraryId,
+          bookIds: items.map(({ bookId }) => bookId),
+        }),
+      'library_reorder_book',
     );
-    if (!libraryItemsData) return;
-
-    const reorderedBooks = move(libraryItemsData?.items, initialIndex, index);
-
-    const reorderBooksId = reorderedBooks.map((item) => item.bookId);
-
-    await patchBookOrderMutate({
-      libraryId: Number(libraryId),
-      bookIds: reorderBooksId,
-    });
-
-    track('library_reorder_book');
   };
 
   const [dialog, setDialog] = useState<LibrariesPageDialogType | null>(null);
@@ -231,7 +197,7 @@ export const LibrariesPage = () => {
         );
 
       case 'ShareLibraryImageDialog':
-        const library = librariesData?.libraries.find(
+        const library = libraries.find(
           (library) => library.libraryId === selectedLibrary?.libraryId,
         );
 
@@ -350,6 +316,7 @@ export const LibrariesPage = () => {
                   <IconButton
                     variant="secondary"
                     shape={mobile ? 'normal' : 'default'}
+                    disabled={saving}
                     aria-label="책장 추가"
                     aria-haspopup="dialog"
                     className={styles.action}
@@ -363,13 +330,26 @@ export const LibrariesPage = () => {
               {mobile ? <h1 className={styles.heading}>나의 책장</h1> : '내 책장'}
             </Title>
 
+            {loadStatus === 'loading' && <p role="status">책장을 불러오고 있어요.</p>}
+            {loadStatus === 'error' ? (
+              <div role="alert">
+                책장을 불러오지 못했어요.
+                <Button onClick={() => void refetchGetLibraries()}>다시 불러오기</Button>
+              </div>
+            ) : (
+              failed &&
+              librariesData && (
+                <p role="alert">순서를 저장하지 못했어요. 책장과 책의 순서를 다시 확인해 주세요.</p>
+              )
+            )}
             <DragDropProvider onDragEnd={handleDragEndLibrary}>
               <Partition columns={1}>
-                {librariesData?.libraries.map((library, index) => {
+                {libraries.map((library, index) => {
                   return (
                     <Sortable
                       key={library.libraryId}
                       as={Partition.Item}
+                      disabled={saving}
                       id={library.libraryId}
                       index={index}
                     >
@@ -393,6 +373,7 @@ export const LibrariesPage = () => {
                               </Text>
                               <IconButton
                                 className={styles.action}
+                                disabled={saving}
                                 aria-label="책장 관리"
                                 aria-haspopup="dialog"
                                 onClick={() => {
@@ -442,6 +423,7 @@ export const LibrariesPage = () => {
                               return (
                                 <Sortable
                                   key={item.bookId}
+                                  disabled={saving}
                                   id={item.bookId}
                                   index={index}
                                   aria-label={`${item.title} 순서 변경`}

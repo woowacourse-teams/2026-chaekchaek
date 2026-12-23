@@ -6,11 +6,12 @@ import type {
 } from './dto';
 
 export const postRepliesReplyIdReactions = async ({
+  headers = {},
   pathParams: [{ value: replyId }],
 }: PostRepliesReplyIdReactionsRequestDto): Promise<PostRepliesReplyIdReactionsResponseDto> => {
   const response = await instance(`/api/v1/replies/${replyId}/reactions`, {
     method: 'post',
-    // pathParams: [{ name: 'replyId', value: replyId }],
+    headers,
   });
 
   return response.data;
@@ -22,11 +23,12 @@ import type {
 } from './dto';
 
 export const deleteRepliesReplyIdReactions = async ({
+  headers = {},
   pathParams: [{ value: replyId }],
 }: DeleteRepliesReplyIdReactionsRequestDto): Promise<DeleteRepliesReplyIdReactionsResponseDto> => {
   const response = await instance(`/api/v1/replies/${replyId}/reactions`, {
     method: 'delete',
-    // pathParams: [{ name: 'replyId', value: replyId }],
+    headers,
   });
 
   return response.data;

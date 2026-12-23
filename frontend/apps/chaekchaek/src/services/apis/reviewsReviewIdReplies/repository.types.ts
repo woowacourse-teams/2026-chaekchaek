@@ -5,8 +5,11 @@ export interface GetReviewsReviewIdRepliesParams {
   page: number;
 }
 
-export type GetReviewsReviewIdReplies = (params: GetReviewsReviewIdRepliesParams) => Promise<{
-  nextPage: number;
+export type GetReviewsReviewIdReplies = (
+  params: GetReviewsReviewIdRepliesParams,
+  context?: RequestContext,
+) => Promise<{
+  nextPage: number | null;
   totalCount: number;
   items: {
     createdAt: string;
@@ -16,9 +19,9 @@ export type GetReviewsReviewIdReplies = (params: GetReviewsReviewIdRepliesParams
       displayName: string;
       anonymous: boolean;
       profileImageUrl: string;
-      actor: string;
-      profileStatus: string;
-      memberId: number;
+      actorType: 'MEMBER' | 'GUEST';
+      profileStatus: 'AVAILABLE' | 'UNAVAILABLE' | 'WITHDRAWN';
+      memberId: number | null;
     };
     replyId: number;
     likeCount: number;

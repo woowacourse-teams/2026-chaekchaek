@@ -5,6 +5,7 @@ import { Button, Dialog, Field, Rating, Textarea } from '@chaekchaek/design-syst
 import { track } from '@/analytics/track';
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
 import { useFormValues } from '@/hooks/useFormValues';
+import { patchReviewsReviewId } from '@/services/apis/reviewsReviewId/repository';
 import { postBooksBookIdReviews } from '@/services/apis/booksBookIdReviews/repository';
 import { postBooksByIsbnIsbn13Reviews } from '@/services/apis/booksByIsbnIsbn13Reviews/repository';
 import { putBooksByIsbnIsbn13Rating } from '@/services/apis/booksByIsbnIsbn13Rating/repository';
@@ -33,13 +34,20 @@ type SubmitStatus = 'idle' | 'saving' | 'reviewFailed' | 'ratingFailed';
 export const WriteReviewDialog = ({
   bookId,
   isbn,
+  review,
   myRating = 0,
   onReviewWritten,
   onClose,
 }: WriteReviewDialogProps) => {
   const { isAuthenticated, guest, user } = useAuthContext();
+  const initialValues = {
+    content: review?.content ?? '',
+    quote: review?.quote ?? '',
+    isSpoiler: review?.isSpoiler ?? false,
+  };
+  const title = review ? '감상 수정' : '감상 남기기';
   const { values, errors, onChange, onBlur, blur, isValid } = useFormValues<ReviewFormValues>({
-    initialValues: { content: '', isSpoiler: false, quote: '' },
+    initialValues,
     validate: validateReview,
   });
   const [rating, setRating] = useState(myRating);
@@ -48,7 +56,12 @@ export const WriteReviewDialog = ({
   const saving = status === 'saving';
   const retryRating = status === 'ratingFailed';
   const ratingChanged = isAuthenticated && rating !== myRating;
-  const hasDraft = Boolean(values.content || values.quote || values.isSpoiler || ratingChanged);
+  const reviewChanged =
+    values.content !== initialValues.content ||
+    values.quote !== initialValues.quote ||
+    values.isSpoiler !== initialValues.isSpoiler;
+  const hasDraft = reviewChanged || ratingChanged;
+  const canSubmit = isValid && hasDraft && !saving;
   const contentError = blur.content && errors.content.find((rule) => !rule.valid)?.message;
   const anonymous = !isAuthenticated || user?.displayAnonymous;
   const nickname = isAuthenticated
@@ -89,7 +102,16 @@ export const WriteReviewDialog = ({
     };
     const context =
       !isAuthenticated && guest?.guestToken ? { guestToken: guest.guestToken } : undefined;
-    if (bookId) {
+    if (review) {
+      await patchReviewsReviewId(
+        {
+          reviewId: review.reviewId,
+          ...data,
+          quote: values.quote.trim() ? values.quote : null,
+        },
+        context,
+      );
+    } else if (bookId) {
       await postBooksBookIdReviews({ bookId, ...data }, context);
     } else {
       await postBooksByIsbnIsbn13Reviews({ isbn13: isbn, ...data }, context);
@@ -98,10 +120,10 @@ export const WriteReviewDialog = ({
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!isValid || saving) return;
+    if (!canSubmit) return;
     setStatus('saving');
 
-    if (!retryRating) {
+    if (!retryRating && reviewChanged) {
       try {
         await writeReview();
       } catch {
@@ -111,7 +133,11 @@ export const WriteReviewDialog = ({
 
       const actor = isAuthenticated ? user : guest;
       if (actor) {
-        track('review_submit', { actor_type: actor.actorType, actor_id: actor.actorId, isbn });
+        track(review ? 'review_update' : 'review_submit', {
+          actor_type: actor.actorType,
+          actor_id: actor.actorId,
+          isbn,
+        });
       }
     }
 
@@ -129,15 +155,15 @@ export const WriteReviewDialog = ({
 
   return (
     <Dialog
-      dialogKey="write-review"
+      dialogKey={review ? 'edit-review:' + review.reviewId : 'write-review'}
       size="large"
-      aria-label="감상 남기기"
+      aria-label={title}
       onClose={handleClose}
       dismissible={saving}
     >
       <Dialog.Container>
         <form onSubmit={handleSubmit} aria-busy={saving}>
-          <Dialog.Header>감상 남기기</Dialog.Header>
+          <Dialog.Header>{title}</Dialog.Header>
           <Dialog.Body>
             <fieldset className={styles.fields} disabled={saving || retryRating}>
               <Field>
@@ -189,8 +215,14 @@ export const WriteReviewDialog = ({
                 />
               </Field>
               <p className={styles.author}>
-                {anonymous && <strong>익명 공개</strong>}
-                {nickname ? `‘${nickname}’(으)로 표시돼요.` : '익명으로 표시돼요.'}
+                {review ? (
+                  <>작성자 {review.author.displayName}</>
+                ) : (
+                  <>
+                    {anonymous && <strong>익명 공개</strong>}
+                    {nickname ? `‘${nickname}’(으)로 표시돼요.` : '익명으로 표시돼요.'}
+                  </>
+                )}
               </p>
               {isAuthenticated && (
                 <Field>
@@ -215,17 +247,13 @@ export const WriteReviewDialog = ({
             )}
             {retryRating && (
               <p className={styles.error} role="alert">
-                감상은 등록됐지만 별점은 저장하지 못했어요.
+                {review && !reviewChanged
+                  ? '별점을 저장하지 못했어요.'
+                  : '감상은 저장됐지만 별점은 저장하지 못했어요.'}
               </p>
             )}
-            <Button
-              type="submit"
-              variant="primary"
-              size="large"
-              block
-              disabled={!isValid || saving}
-            >
-              {saving ? '저장 중…' : retryRating ? '별점 다시 저장' : '감상 남기기'}
+            <Button type="submit" variant="primary" size="large" block disabled={!canSubmit}>
+              {saving ? '저장 중…' : retryRating ? '별점 다시 저장' : review ? '수정 완료' : title}
             </Button>
           </Dialog.Footer>
         </form>

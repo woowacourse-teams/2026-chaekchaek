@@ -7,8 +7,8 @@ import { Handle } from './Handle';
 import type { Props } from './Sortable.types';
 
 export const Sortable = <T extends ElementType>(props: Props<T>) => {
-  const { as, id, index, children, ...restProps } = props;
-  const { ref, handleRef } = useSortable({ id, index });
+  const { as, id, index, disabled, children, ...restProps } = props;
+  const { ref, handleRef } = useSortable({ id, index, disabled: !!disabled });
 
   const Component = as || 'div';
 

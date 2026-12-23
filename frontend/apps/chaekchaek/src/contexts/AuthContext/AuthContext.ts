@@ -5,6 +5,7 @@ import type { GuestData, UserData } from './AuthContext.types';
 export type ContextValue = {
   isCheckingAuth?: boolean;
   authFailed?: boolean;
+  retryAuth?: () => void;
   isAuthenticated: boolean;
   user: UserData | null;
   updateAccount: (user: UserData) => void;

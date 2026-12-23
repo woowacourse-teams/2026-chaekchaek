@@ -67,6 +67,12 @@ export const BookDetailPage = () => {
     handleOpenDialog('RegisterBookToLibraryDialog');
   };
 
+  const [replyCountDelta, setReplyCountDelta] = useState(0);
+  const handleReplyCountChange = (delta: number) => setReplyCountDelta((value) => value + delta);
+  useEffect(() => {
+    setReplyCountDelta(0);
+  }, [data]);
+
   const [feed, setFeed] = useState<FeedType>('ALL');
   const [selectedSort, setSelectedSort] = useState<SortType>();
   const sort = selectedSort ?? (isMobile ? 'POPULAR' : 'LATEST');
@@ -81,14 +87,14 @@ export const BookDetailPage = () => {
           sort,
           bookId: data?.bookId,
         },
-        guest && guest?.guestToken
+        !isAuthenticated && guest?.guestToken
           ? {
               guestToken: guest.guestToken,
             }
           : undefined,
       );
     },
-    [data?.bookId, guest?.guestToken, isAuthenticated, feed, sort],
+    [data, guest?.guestToken, isAuthenticated, feed, sort],
   );
 
   const {
@@ -197,7 +203,7 @@ export const BookDetailPage = () => {
               {isMobile ? (
                 data && (
                   <MobileBookSummary
-                    book={data}
+                    book={{ ...data, replyCount: data.replyCount + replyCountDelta }}
                     onRegisterBookToLibrary={handleRegisterBookToLibrary}
                   />
                 )
@@ -213,7 +219,7 @@ export const BookDetailPage = () => {
                   averageRating={data?.averageRating}
                   ratingCount={data?.ratingCount}
                   reviewCount={data?.reviewCount}
-                  replyCount={data?.replyCount}
+                  replyCount={data ? data.replyCount + replyCountDelta : undefined}
                   coverImageUrl={data?.coverImageUrl}
                 />
               )}
@@ -253,6 +259,7 @@ export const BookDetailPage = () => {
                 onSortChange={setSelectedSort}
                 onFeedChange={setFeed}
                 onReviewsRefresh={refetchGetBooksIsbnLoadData}
+                onReplyCountChange={handleReplyCountChange}
               />
               {reviewStatus === 'error' && (
                 <div className={styles.notice} role="alert">

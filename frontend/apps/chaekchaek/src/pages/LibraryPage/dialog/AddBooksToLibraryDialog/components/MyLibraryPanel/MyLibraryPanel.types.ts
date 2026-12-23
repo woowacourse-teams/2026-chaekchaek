@@ -1,6 +1,3 @@
-type Isbn = string;
+import type { BookOptionsProps } from '../BookOptions';
 
-export type MyLibraryPanelProps = {
-  libraryId: number;
-  onSubmit: (isbns: Isbn[]) => Promise<void>;
-};
+export type MyLibraryPanelProps = BookOptionsProps;

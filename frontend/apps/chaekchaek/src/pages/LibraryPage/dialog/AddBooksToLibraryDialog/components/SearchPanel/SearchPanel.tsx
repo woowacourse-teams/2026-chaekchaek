@@ -1,111 +1,41 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 
-import {
-  Button,
-  Checkbox,
-  Icon,
-  ImgBox,
-  InfoMessage,
-  Input,
-  List,
-  ScrollArea,
-} from '@chaekchaek/design-system';
+import { Button, Icon, Input, ScrollArea } from '@chaekchaek/design-system';
 
 import { getBooks } from '@/services/apis/books/repository';
 import { useInfiniteLoadData } from '@/services/core/useInfiniteLoadData';
 
-import { getLibrariesLibraryId } from '@/services/apis/librariesLibraryId/repository';
-import { useLoadData } from '@/services/core/useLoadData';
-
-import { getInfoMessage, getLibraryStatus } from '../../AddBooksToLibraryDialog';
+import { BookOptions } from '../BookOptions';
 import type { SearchPanelProps } from './SearchPanel.types';
 
-export const SearchPanel = ({ libraryId, onSubmit }: SearchPanelProps) => {
+export const SearchPanel = (options: SearchPanelProps) => {
   const [query, setQuery] = useState('');
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setQuery(e.target.value);
-  };
-
   const getBooksLoadData = useCallback(
     async ({ pageParam }: { pageParam: number }) => {
-      return await getBooks({ page: pageParam, query });
+      if (!query.trim()) return { items: [], nextPage: null, totalCount: 0 };
+      return getBooks({ page: pageParam, query: query.trim() });
     },
     [query],
   );
 
-  const {
-    status: { data: booksDataAll },
-    fetchNextPage,
-  } = useInfiniteLoadData({
+  const { status, fetchNextPage, refetch } = useInfiniteLoadData({
     queryFn: getBooksLoadData,
     initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      return lastPage?.nextPage || 1;
-    },
+    getNextPageParam: (lastPage) => lastPage?.nextPage || 1,
   });
 
-  const booksData = (booksDataAll?.pages ?? []).flatMap((page) => page?.items).filter(Boolean);
-
+  const books = status.data?.pages.flatMap((page) => page.items) ?? [];
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!scrollAreaRef.current) return;
-    const handleScroll = async () => {
-      if (!scrollAreaRef.current) return;
-      const { scrollTop, clientHeight, scrollHeight } = scrollAreaRef.current;
-
-      const isBottom = scrollTop + clientHeight >= scrollHeight;
-
-      if (isBottom) {
-        if (booksDataAll?.pages?.[booksDataAll?.pages.length - 1]?.nextPage === null) {
-          return;
-        }
-        await fetchNextPage();
-      }
-    };
-    scrollAreaRef.current.addEventListener('scroll', handleScroll);
-
-    return () => {
-      scrollAreaRef.current?.removeEventListener('scroll', handleScroll);
-    };
-  }, [booksDataAll]);
-
-  useEffect(() => {
-    scrollAreaRef.current?.scrollTo({ top: 0 });
+    scrollAreaRef.current?.scrollTo?.({ top: 0 });
   }, [query]);
 
-  const getLibrariesLibraryIdLoadData = useCallback(async () => {
-    return await getLibrariesLibraryId({
-      libraryId,
-    });
-  }, [libraryId]);
-
-  const {
-    status: { data: currentLibraryBooks },
-  } = useLoadData({
-    queryFn: getLibrariesLibraryIdLoadData,
-  });
-
-  const [selection, setSelection] = useState<string[]>([]);
-  const handleChangeSelection = (e: ChangeEvent<HTMLInputElement>) => {
-    const isbn = e.target.value;
-
-    setSelection((prev) => {
-      const isIncluded = selection.includes(isbn);
-      return isIncluded ? prev.filter((item) => item === isbn) : [...prev, isbn];
-    });
+  const handleScroll = () => {
+    if (!scrollAreaRef.current || status.status !== 'success') return;
+    const { scrollTop, clientHeight, scrollHeight } = scrollAreaRef.current;
+    if (scrollTop + clientHeight >= scrollHeight - 1) void fetchNextPage();
   };
-
-  const handleSubmit = async () => {
-    onSubmit(selection);
-  };
-
-  const maxSize = currentLibraryBooks?.maxSize;
-  const totalBookCount = (currentLibraryBooks?.items.length ?? 0) + selection.length;
-  const libraryStatus = getLibraryStatus(totalBookCount, maxSize);
-  const isLimitReached = libraryStatus.status === 'full';
-  const infoMessage = getInfoMessage(libraryStatus);
 
   return (
     <>
@@ -113,53 +43,24 @@ export const SearchPanel = ({ libraryId, onSubmit }: SearchPanelProps) => {
         sx={{ mt: 2, mb: 1 }}
         size="small"
         leading={<Icon.SearchIcon />}
+        aria-label="책 검색"
         placeholder="책 제목이나 작가를 검색하세요"
         value={query}
-        onChange={handleChange}
+        disabled={options.saving}
+        onChange={(event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value)}
       />
-
-      <InfoMessage title={infoMessage} />
-
-      <ScrollArea ref={scrollAreaRef} height="310px">
-        <List>
-          {booksData?.map((item) => {
-            const isIncluded = selection.includes(item.isbn13);
-
-            const isRegisteredInCurrentLibrary = !!currentLibraryBooks?.items.find(
-              (currentLibraryBook) => currentLibraryBook.isbn13 === item.isbn13,
-            );
-
-            const isSelectionDisabled = !isIncluded && isLimitReached; // 최대 권수를 채운 경우 더 추가하지 못하게
-
-            const isCheckDisabled = isRegisteredInCurrentLibrary || isSelectionDisabled;
-
-            return (
-              <List.Item key={item.isbn13}>
-                <List.Item.Leading>
-                  <Checkbox
-                    sx={{ mr: 2 }}
-                    size="large"
-                    value={item.isbn13}
-                    checked={isIncluded}
-                    disabled={isCheckDisabled}
-                    onChange={handleChangeSelection}
-                  />
-                  <ImgBox img={item.coverImageUrl} size="x-small" />
-                </List.Item.Leading>
-                <List.Item.Content
-                  ellipsis
-                  title={<>{item.title}</>}
-                  content={item.authors.join(' · ')}
-                />
-                {isRegisteredInCurrentLibrary && <List.Item.Trailing>담긴 책</List.Item.Trailing>}
-              </List.Item>
-            );
-          })}
-        </List>
+      <ScrollArea ref={scrollAreaRef} onScroll={handleScroll} height="min(310px, 40dvh)">
+        <BookOptions books={books} {...options} />
+        {status.status === 'loading' && <p role="status">책을 검색하고 있어요.</p>}
+        {status.status === 'error' && (
+          <Button onClick={() => void (books.length ? fetchNextPage() : refetch())}>
+            다시 검색하기
+          </Button>
+        )}
+        {status.status === 'success' && query.trim() && !books.length && (
+          <p role="status">검색 결과가 없어요.</p>
+        )}
       </ScrollArea>
-      <Button block variant="primary" disabled={!selection.length} onClick={handleSubmit}>
-        담기
-      </Button>
     </>
   );
 };

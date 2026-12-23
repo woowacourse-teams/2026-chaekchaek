@@ -11,7 +11,7 @@ export type DeleteReviewsReviewId = (
 export interface PatchReviewsReviewIdParams {
   reviewId: number;
   isSpoiler?: boolean | undefined;
-  quote?: string | undefined;
+  quote?: string | null | undefined;
   content: string;
 }
 

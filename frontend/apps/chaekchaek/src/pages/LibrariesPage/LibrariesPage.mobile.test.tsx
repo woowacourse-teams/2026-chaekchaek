@@ -103,3 +103,31 @@ describe('모바일 내 서재', () => {
     expect(screen.getByRole('button', { name: '만들기' })).toBeEnabled();
   });
 });
+
+it('공백뿐인 책장 이름을 거부하고 중복된 이름은 수정해서 다시 제출한다', async () => {
+  const user = userEvent.setup();
+  let requests = 0;
+  server.use(
+    http.get(api + '/v2/libraries', () => HttpResponse.json(librariesResponse)),
+    http.post(api + '/v1/libraries', () => {
+      if (++requests === 1)
+        return HttpResponse.json({ code: 'LIBRARY_NAME_ALREADY_EXISTS' }, { status: 409 });
+      return new HttpResponse(null, { status: 201 });
+    }),
+  );
+  renderProvider(<LibrariesPage />, { auth: defaultLoggedAuthContextValue });
+  await user.click(screen.getByRole('button', { name: '책장 추가' }));
+  const input = screen.getByRole('textbox', { name: '책장 이름' });
+  const submit = screen.getByRole('button', { name: '만들기' });
+  await user.type(input, '   {Enter}');
+  expect(submit).toBeDisabled();
+  expect(requests).toBe(0);
+  await user.clear(input);
+  await user.type(input, '여름{Enter}');
+  expect(await screen.findByRole('alert')).toHaveTextContent('같은 이름');
+  await user.type(input, '날');
+  expect(screen.queryByRole('alert')).toBeNull();
+  await user.dblClick(submit);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(requests).toBe(2);
+});

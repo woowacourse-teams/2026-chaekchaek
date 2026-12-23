@@ -88,3 +88,61 @@
     color: var(--chaek-color-text-secondary);
   }
 }
+
+.error {
+  margin: 8px 0;
+  color: #b3261e;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.replyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.replyActions span {
+  margin-right: auto;
+  color: var(--chaek-color-text-secondary);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.replyEditor {
+  min-width: 0;
+  white-space: normal;
+}
+
+.replyEditor textarea {
+  background-color: var(--chaek-color-surface-canvas);
+  resize: vertical;
+  min-height: 80px;
+}
+
+.replyEditor textarea:focus-visible {
+  outline: 2px solid var(--chaek-color-border-strong);
+}
+
+.replyActions button,
+.replyLike:global(.ui-Button) {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+
+.author > div {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.replyContent {
+  margin: 6px 0 0;
+  color: var(--chaek-color-text-primary);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

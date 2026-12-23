@@ -1,0 +1,5 @@
+.handle:global(.ui-IconButton) {
+  touch-action: none;
+  width: 44px;
+  height: 44px;
+}

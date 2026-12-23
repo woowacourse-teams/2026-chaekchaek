@@ -1,11 +1,12 @@
-import { instance } from '@/services/core/http';
+import { requestAjax } from '@/services/core/http';
 
 import type { GetAuthGuestTokenRequestDto, GetAuthGuestTokenResponseDto } from './dto';
 
 export const getAuthGuestToken = async ({
   headers: { 'X-Guest-Token': guestToken },
 }: GetAuthGuestTokenRequestDto): Promise<GetAuthGuestTokenResponseDto> => {
-  const response = await instance('/api/v1/auth/guest-token', {
+  // 게스트 토큰 오류는 회원 세션 재발급으로 복구되지 않는다.
+  const response = await requestAjax('/api/v1/auth/guest-token', {
     method: 'get',
     headers: {
       'X-Guest-Token': guestToken,
@@ -19,7 +20,7 @@ import type { PostAuthGuestTokenRequestDto, PostAuthGuestTokenResponseDto } from
 
 export const postAuthGuestToken =
   async ({}: PostAuthGuestTokenRequestDto): Promise<PostAuthGuestTokenResponseDto> => {
-    const response = await instance('/api/v1/auth/guest-token', {
+    const response = await requestAjax('/api/v1/auth/guest-token', {
       method: 'post',
     });
 

@@ -48,4 +48,5 @@ export type BookReviewsProps = {
   onFeedChange: (feed: FeedType) => void;
   onSortChange: (sort: SortType) => void;
   onReviewsRefresh: () => void;
+  onReplyCountChange: (delta: number) => void;
 };

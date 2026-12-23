@@ -35,7 +35,7 @@ export const SocialLoginButton = ({ provider, reverse }: SocialLoginButtonProps)
 
   const { guest } = useAuthContext();
 
-  const { mutate: postAuthOauth2GuestContextMutate } = useExecute({
+  const { mutate: postAuthOauth2GuestContextMutate, status } = useExecute({
     executeFn: postAuthOauth2GuestContext,
     onSuccess: () => {
       window.location.href = link;
@@ -64,6 +64,7 @@ export const SocialLoginButton = ({ provider, reverse }: SocialLoginButtonProps)
   }
 
   const handleClick = async () => {
+    if (status.status === 'loading' || status.status === 'success') return;
     rememberPage();
     if (!guest) {
       window.location.href = link;
@@ -78,16 +79,26 @@ export const SocialLoginButton = ({ provider, reverse }: SocialLoginButtonProps)
     );
   };
 
+  const pending = status.status === 'loading' || status.status === 'success';
   return (
-    <Button
-      type="button"
-      onClick={handleClick}
-      block
-      size="large"
-      className={`${styles.root} ${styles[provider]} ${reverse ? styles.reverse : ''}`}
-      leading={<img className={styles.icon} src={icon} alt="" />}
-    >
-      {label}
-    </Button>
+    <>
+      <Button
+        type="button"
+        onClick={handleClick}
+        disabled={pending}
+        aria-busy={pending}
+        block
+        size="large"
+        className={`${styles.root} ${styles[provider]} ${reverse ? styles.reverse : ''}`}
+        leading={<img className={styles.icon} src={icon} alt="" />}
+      >
+        {pending ? '로그인 준비 중…' : label}
+      </Button>
+      {status.status === 'error' && (
+        <p role="alert" className={styles.error}>
+          비회원 기록을 연결하지 못했어요. 잠시 후 다시 시도해 주세요.
+        </p>
+      )}
+    </>
   );
 };
