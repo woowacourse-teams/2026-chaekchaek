@@ -1,0 +1,16 @@
+
+
+:where(a[href], button:enabled, select:enabled, [role='button']):not([aria-disabled='true']) {
+  cursor: pointer;
+}
+
+:focus-visible:not(input, textarea) {
+  outline: 3px solid #aa5500;
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

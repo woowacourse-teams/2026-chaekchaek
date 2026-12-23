@@ -210,8 +210,8 @@ export const BookFeed = memo((props: BookFeedProps) => {
                   shape="link"
                   variant="ghost"
                   size="small"
+                  as="span"
                   leading={<Icon.CommentIcon size="small" color="secondary" />}
-                  readOnly
                 >
                   답글 {review.replyCount}
                 </Button>

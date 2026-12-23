@@ -139,7 +139,15 @@
   padding-left: 6px;
 }
 
-.root:read-only,
-.root[readonly] {
-  cursor: text;
+.root[readonly]:not(:disabled):not([aria-disabled='true']),
+.root:not(button, a, [role='button']) {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .root:is(button, a):not(:disabled, [aria-disabled='true'], [readonly]):hover {
+    filter: brightness(0.92);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }

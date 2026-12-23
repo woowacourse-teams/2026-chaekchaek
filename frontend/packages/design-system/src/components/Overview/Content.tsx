@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ElementType } from 'react';
 import clsx from 'clsx';
 
@@ -25,6 +25,7 @@ export const Content = <T extends ElementType>(props: ContentProps<T>) => {
     className,
   });
 
+  const descriptionId = useId();
   const descriptionRef = useRef<HTMLDivElement>(null);
 
   const [isExpanded, setIsExpanded] = useState(false);
@@ -49,6 +50,7 @@ export const Content = <T extends ElementType>(props: ContentProps<T>) => {
       {description && (
         <>
           <div
+            id={descriptionId}
             ref={descriptionRef}
             className={clsx(
               styles.description,
@@ -63,9 +65,11 @@ export const Content = <T extends ElementType>(props: ContentProps<T>) => {
               block
               className={styles[`button-expand`]}
               leading={!isExpanded ? <Icon.ArrowDownIcon /> : <Icon.ArrowUpIcon />}
+              aria-expanded={isExpanded}
+              aria-controls={descriptionId}
               onClick={handleToggleIsExpanded}
             >
-              더 보기
+              {isExpanded ? '접기' : '더 보기'}
             </Button>
           )}
         </>

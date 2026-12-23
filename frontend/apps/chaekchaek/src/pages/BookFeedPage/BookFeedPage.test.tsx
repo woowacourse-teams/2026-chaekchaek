@@ -38,7 +38,7 @@ describe('BookFeedPage', () => {
       expect(await screen.findByText(review.bookTitle)).toBeInTheDocument();
       expect(screen.getByText(review.author.displayName)).toBeInTheDocument();
       expect(screen.getByText(review.content)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: `답글 ${review.replyCount}` })).toBeInTheDocument();
+      expect(screen.getByText(`답글 ${review.replyCount}`)).toBeInTheDocument();
     }
 
     expect(onFeedRequest).toHaveBeenCalledWith('1');
@@ -94,7 +94,7 @@ describe('BookFeedPage', () => {
         expect(screen.getByText(review.bookTitle)).toBeInTheDocument();
         expect(screen.getByText(review.author.displayName)).toBeInTheDocument();
         expect(
-          screen.getByRole('button', { name: `답글 ${review.replyCount}` }),
+          screen.getByText(`답글 ${review.replyCount}`),
         ).toBeInTheDocument();
       }
       expect(onFeedRequest).toHaveBeenCalledWith('2');
