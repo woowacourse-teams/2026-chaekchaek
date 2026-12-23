@@ -53,7 +53,9 @@ export const requestAjax = async (
 
   let responseData = await res.text();
   try {
-    responseData = JSON.parse(responseData);
+    if (responseData !== '') {
+      responseData = JSON.parse(responseData);
+    }
   } catch (e) {
     console.error(e);
   }
