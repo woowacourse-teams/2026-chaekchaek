@@ -13,6 +13,7 @@ class OAuthFrontendRedirectResolverTest {
                     "https://chaekchaek.com",
                     "http://localhost:3000",
                     "https://dev.chaekchaek.com",
+                    "https://chaekchaek-sub.vercel.app",
                     "/oauth/callback",
                     "/login"
             );
@@ -43,6 +44,36 @@ class OAuthFrontendRedirectResolverTest {
 
         // then
         assertThat(redirectUrl).isEqualTo("https://dev.chaekchaek.com/oauth/callback");
+    }
+
+    @Test
+    @DisplayName("sub 프론트에서 로그인에 성공하면 sub 콜백 화면으로 이동한다")
+    void should_ResolveSubSuccessUrl_When_ClientIsSub() {
+        // given
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        resolver.rememberClient(request, OAuthFrontendClient.SUB);
+
+        // when
+        String redirectUrl = resolver.resolveSuccessUrl(request);
+
+        // then
+        assertThat(redirectUrl).isEqualTo("https://chaekchaek-sub.vercel.app/oauth/callback");
+    }
+
+    @Test
+    @DisplayName("sub 프론트에서 로그인에 실패하면 sub 로그인 화면으로 이동한다")
+    void should_ResolveSubFailureUrl_When_ClientIsSub() {
+        // given
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        resolver.rememberClient(request, OAuthFrontendClient.SUB);
+
+        // when
+        String redirectUrl = resolver.resolveFailureUrl(request);
+
+        // then
+        assertThat(redirectUrl).isEqualTo(
+                "https://chaekchaek-sub.vercel.app/login?error=OAUTH_LOGIN_FAILED"
+        );
     }
 
     @Test

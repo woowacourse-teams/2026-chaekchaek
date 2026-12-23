@@ -16,7 +16,9 @@ import com.chaekchaek.review.repository.ReplyRepository;
 import com.chaekchaek.review.repository.ReviewReactionRepository;
 import com.chaekchaek.review.repository.ReviewRepository;
 import jakarta.persistence.EntityManager;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +35,9 @@ class GuestActorMigrationIntegrationTest {
 
     @Autowired
     private GuestActorMigrationService migrationService;
+
+    @Autowired
+    private Clock clock;
 
     @Autowired
     private ActorRepository actorRepository;
@@ -59,7 +64,7 @@ class GuestActorMigrationIntegrationTest {
     @DisplayName("게스트의 삭제된 답글도 회원 Actor로 이전하고 삭제 시각은 보존한다")
     void should_ReassignDeletedRepliesWithoutChangingDeletionTime_When_GuestMigratesToExistingMember() {
         // given
-        LocalDateTime now = LocalDateTime.of(2026, 9, 2, 12, 0);
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         Member member = memberRepository.save(Member.create("회원 익명 닉네임", null, now));
         Actor memberActor = actorRepository.save(Actor.member(member, now));
         Actor guestActor = actorRepository.save(
@@ -96,7 +101,7 @@ class GuestActorMigrationIntegrationTest {
     @DisplayName("기존 회원 로그인 시 게스트의 공개 상호작용을 회원 Actor로 이전한다")
     void should_ReassignGuestInteractions_When_MemberActorAlreadyExists() {
         // given
-        LocalDateTime now = LocalDateTime.of(2026, 9, 2, 12, 0);
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         Member member = memberRepository.save(Member.create("회원 익명 닉네임", null, now));
         Actor memberActor = actorRepository.save(Actor.member(member, now));
         Actor guestActor = actorRepository.save(

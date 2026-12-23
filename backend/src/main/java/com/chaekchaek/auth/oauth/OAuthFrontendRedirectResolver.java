@@ -15,6 +15,7 @@ public class OAuthFrontendRedirectResolver {
     private final String defaultBaseUrl;
     private final String localBaseUrl;
     private final String devBaseUrl;
+    private final String subBaseUrl;
     private final String successPath;
     private final String failurePath;
 
@@ -22,12 +23,14 @@ public class OAuthFrontendRedirectResolver {
             @Value("${app.frontend.base-url}") String defaultBaseUrl,
             @Value("${app.frontend.local-base-url}") String localBaseUrl,
             @Value("${app.frontend.dev-base-url}") String devBaseUrl,
+            @Value("${app.frontend.sub-base-url}") String subBaseUrl,
             @Value("${app.frontend.oauth-success-path}") String successPath,
             @Value("${app.frontend.oauth-failure-path}") String failurePath
     ) {
         this.defaultBaseUrl = defaultBaseUrl;
         this.localBaseUrl = localBaseUrl;
         this.devBaseUrl = devBaseUrl;
+        this.subBaseUrl = subBaseUrl;
         this.successPath = successPath;
         this.failurePath = failurePath;
     }
@@ -64,6 +67,7 @@ public class OAuthFrontendRedirectResolver {
         return switch (client) {
             case LOCAL -> localBaseUrl;
             case DEV -> devBaseUrl;
+            case SUB -> subBaseUrl;
             case PROD -> defaultBaseUrl;
         };
     }
