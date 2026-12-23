@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     defaults:
       run:
@@ -42,7 +42,7 @@ jobs:
         if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/base"
-          git archive 4aa4363e63d63477abed88ffac6823441a6044d2:frontend | tar -x -C "$RUNNER_TEMP/base"
+          git -C "$GITHUB_WORKSPACE" archive 4aa4363e63d63477abed88ffac6823441a6044d2:frontend | tar -x -C "$RUNNER_TEMP/base"
           (cd "$RUNNER_TEMP/base" && npm ci --no-fund --no-audit)
           for stage in base current; do
             dir="$PWD"
