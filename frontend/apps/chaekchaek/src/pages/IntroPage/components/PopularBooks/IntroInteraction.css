@@ -124,3 +124,6 @@
     transform: none;
   }
 }
+
+.popular-books .book:focus-within { z-index: 101; }
+.book-float:focus-visible { outline: 3px solid #aa5500; outline-offset: 4px; animation: none; }

@@ -7,13 +7,10 @@ import {
   Shell,
   ImgBox,
   Icon,
-  IconButton,
-  Button,
   Dialog,
   Partition,
   scrollbar,
   Media,
-  Divider,
 } from '@chaekchaek/design-system';
 
 import { useLoadData } from '@/services/core/useLoadData';
@@ -89,29 +86,32 @@ export const LatestReviews = () => {
   return (
     <div className={`${styles['scene-latest-reviews']} ${scrollbar.dark}`}>
       <div className={styles['latest-reviews-title']}>
-        <h1>최근 감상</h1>
-        <div className={styles['latest-reviews-title-right']}>
-          <IconButton as={Link} to={ROUTES.FEED} target="_blank" onClick={handleClickGoToFeed}>
-            <Icon.ExternalLinkIcon color="secondary" />
-          </IconButton>
-        </div>
+        <h2>최근 감상들</h2>
+        <Link to={ROUTES.FEED} onClick={handleClickGoToFeed}>
+          감상 더보기
+        </Link>
       </div>
 
-      {data?.reviews.map((review, index) => {
-        return (
-          <>
-            <Divider />
-            <Partition>
+      <div className={styles.cards}>
+        {data?.reviews.map((review, index) => {
+          return (
+            <Partition key={review.bookId + '-' + index} className={styles.card}>
               <Partition.Item>
                 <Link to={`/books/${review.isbn13}`} onClick={handleClickReview}>
                   <Media
-                    media={<ImgBox size="medium" img={review.bookCoverImageUrl} />}
-                    sx={{ ml: 8 }}
+                    media={
+                      <ImgBox
+                        size="medium"
+                        alt={review.bookTitle + ' 책 표지'}
+                        img={review.bookCoverImageUrl}
+                      />
+                    }
+                    className={styles.cover}
                   />
                 </Link>
               </Partition.Item>
               <Partition.Item>
-                <Entry spacing="large" key={`${review.bookId}${index}`}>
+                <Entry spacing="large" className={styles.review}>
                   <Entry.Main>
                     <Entry.Header>
                       <Shell>
@@ -125,6 +125,7 @@ export const LatestReviews = () => {
                             <>
                               <Avatar
                                 size="small"
+                                aria-label={review.author.displayName + ' 서재'}
                                 img={review.author.profileImageUrl}
                                 as={review.author?.memberId ? Link : 'div'}
                                 {...(review.author?.memberId && {
@@ -150,23 +151,17 @@ export const LatestReviews = () => {
                       </Link>
                     </Entry.Body>
                     <Entry.Footer>
-                      <Button
-                        shape="link"
-                        size="small"
-                        inverse
-                        leading={<Icon.CommentIcon />}
-                        disabled
-                      >
-                        {review.replyCount}
-                      </Button>
+                      <span className={styles.replies}>
+                        <Icon.CommentIcon /> 답글 {review.replyCount}
+                      </span>
                     </Entry.Footer>
                   </Entry.Main>
                 </Entry>
               </Partition.Item>
             </Partition>
-          </>
-        );
-      })}
+          );
+        })}
+      </div>
       {dialogElement}
     </div>
   );

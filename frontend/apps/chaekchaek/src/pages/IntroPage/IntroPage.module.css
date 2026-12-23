@@ -28,3 +28,18 @@
   height: calc(100vh - 80px);
   border-left: 1px solid var(--chaek-color-border-divider);
 }
+
+@media (max-width: 1419px) {
+  .intro-page { min-height: 0; }
+  .intro-left-side, .intro-right-side {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    border-left: none;
+  }
+  .intro-left-side { max-width: 936px; padding-top: 0; margin-inline: auto; }
+}
+@media (min-width: 981px) and (max-width: 1419px) {
+  .intro-left-side { padding-top: 40px; }
+}
