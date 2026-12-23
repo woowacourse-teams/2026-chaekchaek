@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { AuthProvider } from '@/contexts/AuthContext/AuthProvider';
 import { defaultLoggedAuthContextValue } from '@/test/utils/render';
@@ -74,4 +74,15 @@ it('인증이 만료된 방문자가 서재를 열면 빈 화면 대신 로그�
   expect(screen.getByRole('status')).toBeVisible();
   expect(await screen.findByText('Google 계정으로 로그인')).toBeVisible();
   expect(screen.queryByText('회원 서재')).toBeNull();
+});
+
+it('세션 저장소가 차단되어도 로그인 시도와 기본 홈 복귀를 허용한다', () => {
+  history.replaceState(null, '', '/feed');
+  const blocked = () => {
+    throw new DOMException('blocked', 'SecurityError');
+  };
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(blocked);
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(blocked);
+  expect(rememberPage).not.toThrow();
+  expect(takeReturnPath()).toBe('/intro');
 });

@@ -18,14 +18,30 @@ const canRenew = (expiresAt: string) => {
   return remaining <= RENEWABLE_BEFORE_MS;
 };
 
+function readGuest(): GuestData | null {
+  try {
+    const value = localStorage.getItem('guest');
+    const guest = value ? JSON.parse(value) : null;
+    return typeof guest?.guestToken === 'string' && guest.guestToken ? guest : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistGuest(guest: GuestData | null) {
+  try {
+    if (guest) localStorage.setItem('guest', JSON.stringify(guest));
+    else localStorage.removeItem('guest');
+  } catch {
+    // 저장소가 제한된 WebView에서는 현재 화면의 상태만 유지한다.
+  }
+}
+
 export const AuthProvider = ({ children }: Props) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [user, setUser] = useState<UserData | null>(null);
 
-  const guestStorageString = localStorage.getItem('guest');
-  const guestStorage =
-    guestStorageString && guestStorageString !== null ? JSON.parse(guestStorageString) : null;
-  const [guest, setGuest] = useState<GuestData | null>(guestStorage || null);
+  const [guest, setGuest] = useState<GuestData | null>(readGuest);
 
   const updateAccount = useCallback((userData: UserData) => {
     setIsAuthenticated(true);
@@ -47,27 +63,22 @@ export const AuthProvider = ({ children }: Props) => {
   const updateGuestAccount = useCallback((guestData: GuestData) => {
     setIsAuthenticated(false);
     setGuest(guestData);
+    persistGuest(guestData);
   }, []);
 
   const { mutate: postAuthGuestTokenMutate } = useExecute({
     executeFn: postAuthGuestToken,
-    onSuccess: (authGuestToken: GuestData) => {
-      localStorage.setItem('guest', JSON.stringify(authGuestToken));
-      updateGuestAccount(authGuestToken);
-    },
+    onSuccess: updateGuestAccount,
   });
 
   const { mutate: postAuthGuestTokenRefreshMutate } = useExecute({
     executeFn: postAuthGuestTokenRefresh,
-    onSuccess: (authGuestTokenRefresh: GuestData) => {
-      localStorage.setItem('guest', JSON.stringify(authGuestTokenRefresh));
-      updateGuestAccount(authGuestTokenRefresh);
-    },
+    onSuccess: updateGuestAccount,
   });
 
   const logoutGuest = () => {
     setGuest(null);
-    localStorage.removeItem('guest');
+    persistGuest(null);
   };
 
   useEffect(() => {
@@ -88,7 +99,6 @@ export const AuthProvider = ({ children }: Props) => {
 
           const newGuestData = { ...latestGuest, guestToken: guest.guestToken };
 
-          localStorage.setItem('guest', JSON.stringify(newGuestData));
           updateGuestAccount(newGuestData);
 
           if (canRenew(latestGuest.expiresAt)) {

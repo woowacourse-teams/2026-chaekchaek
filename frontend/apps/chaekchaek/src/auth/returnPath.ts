@@ -17,11 +17,19 @@ function validPath(value: string | null) {
 
 export function rememberPage() {
   const path = validPath(location.pathname + location.search + location.hash);
-  if (path) sessionStorage.setItem(key, path);
+  try {
+    if (path) sessionStorage.setItem(key, path);
+  } catch {
+    // 복귀 주소를 저장하지 못해도 로그인은 계속한다.
+  }
 }
 
 export function takeReturnPath() {
-  const path = sessionStorage.getItem(key);
-  sessionStorage.removeItem(key);
-  return validPath(path) ?? ROUTES.INTRO;
+  try {
+    const path = sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+    return validPath(path) ?? ROUTES.INTRO;
+  } catch {
+    return ROUTES.INTRO;
+  }
 }

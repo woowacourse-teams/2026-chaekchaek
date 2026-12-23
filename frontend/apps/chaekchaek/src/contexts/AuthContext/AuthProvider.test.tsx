@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react';
 
-import { afterEach, beforeEach, describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
 import { server } from '@/mocks/msw/server';
 import { http, HttpResponse } from 'msw';
@@ -58,6 +58,34 @@ describe('AuthProvider', () => {
         }),
       );
     });
+
+    it.each(['저장소 차단', '손상된 JSON'])(
+      '%s 상황에서도 게스트 조회를 이어간다',
+      async (reason) => {
+        const guest: GuestData = {
+          guestToken: 'session-guest',
+          nickname: '게스트',
+          expiresAt: '2030-12-01T00:00:00Z',
+          actorId: 10,
+          actorType: 'GUEST',
+        };
+        if (reason === '저장소 차단') {
+          const blocked = () => {
+            throw new DOMException('blocked', 'SecurityError');
+          };
+          vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(blocked);
+          vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(blocked);
+        } else {
+          localStorage.setItem('guest', '{');
+        }
+        server.use(
+          http.post(ENV.APP_API_URL + '/api/v1/auth/guest-token', () => HttpResponse.json(guest)),
+        );
+        const { result } = renderHook(() => useAuthContext(), { wrapper: AuthProvider });
+        await waitFor(() => expect(result.current.guest).toEqual(guest));
+        expect(result.current.isAuthenticated).toBe(false);
+      },
+    );
 
     it('사용자가 guest 로그인을 한 경우 게스트로 인증된 상태로 게스트 정보를 제공한다', async () => {
       const guest: GuestData = {
