@@ -101,7 +101,12 @@ export const RegisterBookToLibraryDialog = ({
   const infoMessage = '책장이 가득 찼어요.';
 
   return (
-    <Dialog onClose={onClose} dismissible={saving} aria-label="책장 선택하기">
+    <Dialog
+      dialogKey={`select-shelf:${book.isbn}`}
+      onClose={onClose}
+      dismissible={saving}
+      aria-label="책장 선택하기"
+    >
       <Dialog.Container>
         <Dialog.Header
           subTitle={

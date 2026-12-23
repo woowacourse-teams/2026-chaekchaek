@@ -1,0 +1,29 @@
+.form {
+  gap: 16px;
+}
+
+@media (max-width: 767px) {
+  .form {
+    gap: 8px;
+    justify-content: space-between;
+    height: 250px;
+  }
+
+  .form button[type='submit'] {
+    height: 56px;
+    font-size: 16px;
+  }
+
+  .form button[type='submit']:disabled {
+    --button-background: var(--chaek-color-surface-action);
+    --button-border-color: var(--chaek-color-surface-action);
+    --button-color: var(--chaek-color-text-inverse);
+    opacity: 0.75;
+  }
+}
+
+@container (max-height: 420px) {
+  .form {
+    height: auto;
+  }
+}

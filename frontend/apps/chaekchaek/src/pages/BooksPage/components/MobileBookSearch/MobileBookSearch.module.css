@@ -1,0 +1,97 @@
+.bar,
+.history > div,
+.history ul,
+.history li {
+  display: flex;
+  align-items: center;
+}
+
+.bar {
+  padding: 2px 3px 2px 14px;
+  gap: 0;
+  border-radius: 14px;
+  background: var(--chaek-color-surface-subtle);
+}
+
+.bar:focus-within {
+  box-shadow: inset 0 0 0 1px var(--chaek-color-border-strong);
+}
+
+.bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 0 9px;
+  height: 44px;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  border: none;
+  background: transparent;
+  outline: none;
+}
+
+.bar input::placeholder {
+  color: var(--chaek-color-text-secondary);
+  font-size: 14px;
+}
+
+.bar button,
+.history button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: none;
+}
+
+.bar button:disabled {
+  opacity: 0.48;
+}
+
+.history > div {
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.history h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.history > div button {
+  color: var(--chaek-color-text-secondary);
+  font-size: 13px;
+}
+
+.history ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  gap: 8px;
+}
+
+.history li {
+  flex: none;
+  background: var(--chaek-color-surface-subtle);
+  border-radius: 24px;
+  font-size: 14px;
+  max-width: 90%;
+}
+
+.history li button {
+  outline-offset: -3px;
+  border-radius: inherit;
+}
+
+.history li button:first-child {
+  display: block;
+  padding-left: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

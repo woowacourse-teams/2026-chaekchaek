@@ -4,8 +4,84 @@
     grid-template-columns: 58px minmax(0, 1fr);
     gap: 10px 14px;
   }
-  .result > :first-child { grid-row: span 2; align-self: start; }
-  .result > :last-child { flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
-  .result button { width: auto; min-height: 44px; font-size: 13px; }
-  .result > :nth-child(2) > * { white-space: normal; overflow-wrap: anywhere; }
+  .result > :first-child {
+    grid-row: span 2;
+    align-self: start;
+  }
+  .result > :last-child {
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+  .result button {
+    width: auto;
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .result > :nth-child(2) > * {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 767px) {
+  .resultsHeading {
+    font-size: 18px;
+    line-height: 1.4;
+    margin: 0 0 4px;
+  }
+
+  .result:global(.ui-List-Item) {
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 14px 0;
+    align-items: center;
+  }
+
+  .result > :first-child {
+    grid-row: auto;
+    align-self: center;
+  }
+
+  .result img {
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+  }
+
+  .result .meta {
+    gap: 3px;
+  }
+
+  .result .meta > * {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    color: var(--chaek-color-text-secondary);
+    font-size: 13px;
+    line-height: 1.4;
+    padding-top: 0;
+  }
+
+  .result .meta > :first-child {
+    font-size: 15px;
+    color: var(--chaek-color-text-primary);
+    font-weight: 700;
+  }
+
+  .result .add,
+  .result .added {
+    padding-inline: 8px;
+    border-radius: 12px;
+    border: 1px solid var(--chaek-color-border-divider);
+    background: var(--chaek-color-surface-canvas);
+    color: var(--chaek-color-text-primary);
+    font-size: 13px;
+  }
+
+  .result .added {
+    background: var(--chaek-color-surface-subtle);
+    border-color: transparent;
+    color: var(--chaek-color-text-secondary);
+  }
 }

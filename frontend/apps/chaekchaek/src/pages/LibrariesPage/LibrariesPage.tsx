@@ -1,3 +1,4 @@
+import { useDialogForward } from '@/hooks/useDialogForward';
 import { useCallback, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { generatePath, Link, useNavigate } from 'react-router-dom';
@@ -31,6 +32,7 @@ import { Main } from '@/frames';
 import { Container } from '@/frames/Container';
 
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
+import { useMobile } from '@/hooks/useMobile';
 
 import { getLibraries } from '@/services/apis/libraries/repository';
 import { useLoadData } from '@/services/core/useLoadData';
@@ -77,6 +79,9 @@ const move = <T,>(array: T[], from: number, to: number): T[] => {
 };
 
 export const LibrariesPage = () => {
+  const mobile = useMobile();
+  const spineHeight = mobile ? '210px' : '170px';
+  const spineWidth = mobile ? '25px' : '20px';
   const { user, updateAccount } = useAuthContext();
   const getLibrariesLoadData = useCallback(async () => {
     if (!user?.memberId) return;
@@ -191,6 +196,7 @@ export const LibrariesPage = () => {
   };
 
   const [dialog, setDialog] = useState<LibrariesPageDialogType | null>(null);
+  useDialogForward('create-shelf', () => setDialog('RegisterLibraryDialog'));
   const handleOpenDialog = (dialog: LibrariesPageDialogType) => {
     setDialog(dialog);
   };
@@ -309,6 +315,26 @@ export const LibrariesPage = () => {
     });
   };
 
+  const dragGuide = '책장과 책을 드래그해 순서를 바꿀 수 있어요.';
+  const anonymousSetting = user && (
+    <Button
+      leading={
+        user.displayAnonymous ? (
+          <Icon.CheckboxOnIcon color="secondary" />
+        ) : (
+          <Icon.CheckboxOffIcon color="secondary" />
+        )
+      }
+      variant="ghost"
+      size="small"
+      aria-pressed={user.displayAnonymous}
+      disabled={anonymityStatus.status === 'loading'}
+      onClick={handleToggleAnonymous}
+    >
+      익명으로 감상 공개
+    </Button>
+  );
+
   return (
     <Layout>
       <Header />
@@ -317,39 +343,16 @@ export const LibrariesPage = () => {
           <ContentArea spacing="large">
             <Title
               level="main"
-              description="책장과 책을 드래그해 순서를 바꿀 수 있어요."
+              description={!mobile && dragGuide}
               trailing={
-
                 <>
-                  {user !== null && (
-                    <>
-                      {user?.displayAnonymous && (
-                        <Button
-                          leading={<Icon.CheckboxOnIcon color="secondary" />}
-                          variant="ghost"
-                          size="small"
-                          disabled={anonymityStatus.status === 'loading'}
-                          onClick={handleToggleAnonymous}
-                        >
-                          익명으로 감상 공개
-                        </Button>
-                      )}
-                      {!user?.displayAnonymous && (
-                        <Button
-                          leading={<Icon.CheckboxOffIcon color="secondary" />}
-                          variant="ghost"
-                          size="small"
-                          disabled={anonymityStatus.status === 'loading'}
-                          onClick={handleToggleAnonymous}
-                        >
-                          익명으로 감상 공개
-                        </Button>
-                      )}
-                    </>
-                  )}
+                  {!mobile && anonymousSetting}
                   <IconButton
                     variant="secondary"
+                    shape={mobile ? 'normal' : 'default'}
                     aria-label="책장 추가"
+                    aria-haspopup="dialog"
+                    className={styles.action}
                     onClick={handleClickRegisterLibrary}
                   >
                     <Icon.PlusIcon />
@@ -357,7 +360,7 @@ export const LibrariesPage = () => {
                 </>
               }
             >
-              내 책장
+              {mobile ? <h1 className={styles.heading}>나의 책장</h1> : '내 책장'}
             </Title>
 
             <DragDropProvider onDragEnd={handleDragEndLibrary}>
@@ -373,13 +376,11 @@ export const LibrariesPage = () => {
                       <div>
                         <Title
                           level="content"
-                          sx={{
-                            mt: 6,
-                            mb: 5,
-                          }}
+                          sx={mobile ? { mt: 4, mb: 2 } : { mt: 6, mb: 5 }}
                           trailing={
                             <>
                               <Text
+                                className={styles.count}
                                 color="muted"
                                 as={Link}
                                 to={generatePath(ROUTES.LIBRARY, {
@@ -387,10 +388,13 @@ export const LibrariesPage = () => {
                                 })}
                                 onClick={handleGoToLibrary}
                               >
-                                {library.items.length} 권
+                                {library.items.length}
+                                {mobile ? '권' : ' 권'}
                               </Text>
                               <IconButton
+                                className={styles.action}
                                 aria-label="책장 관리"
+                                aria-haspopup="dialog"
                                 onClick={() => {
                                   handleClickManageLibrary({
                                     libraryId: library.libraryId,
@@ -404,13 +408,17 @@ export const LibrariesPage = () => {
                             </>
                           }
                         >
-                          <Sortable.Handle>
-                            <IconButton edge="start">
-                              <Icon.DragHandleIcon />
-                            </IconButton>
+                          <Sortable.Handle
+                            as={IconButton}
+                            edge="start"
+                            className={styles.handle}
+                            aria-label={`${library.name} 책장 순서 변경`}
+                          >
+                            <Icon.DragHandleIcon />
                           </Sortable.Handle>
 
                           <Link
+                            className={styles.name}
                             to={generatePath(ROUTES.LIBRARY, {
                               libraryId: String(library.libraryId),
                             })}
@@ -420,7 +428,11 @@ export const LibrariesPage = () => {
                           </Link>
                         </Title>
 
-                        <Showcase>
+                        <Showcase
+                          className={styles.shelf}
+                          role="region"
+                          aria-label={`${library.name} 책등`}
+                        >
                           <DragDropProvider
                             onDragEnd={(event) => {
                               handleDragEndBook(event, library.libraryId);
@@ -428,18 +440,23 @@ export const LibrariesPage = () => {
                           >
                             {library.items.map((item, index) => {
                               return (
-                                <Sortable key={item.bookId} id={item.bookId} index={index}>
+                                <Sortable
+                                  key={item.bookId}
+                                  id={item.bookId}
+                                  index={index}
+                                  aria-label={`${item.title} 순서 변경`}
+                                >
                                   <ConstrainedImgBox
                                     {...(!!item.spineImageUrl && {
                                       img: item.spineImageUrl,
                                     })}
-                                    maxWidth="20px"
-                                    height="170px"
+                                    maxWidth={spineWidth}
+                                    height={spineHeight}
                                     fallback={
                                       <ImageGradientBackground
                                         img={item.coverImageUrl}
-                                        width="20px"
-                                        height="170px"
+                                        width={spineWidth}
+                                        height={spineHeight}
                                       >
                                         <ResponsiveText sx={{ mt: 4 }} direction="vertical">
                                           <Text size="x-small">{item.title}</Text>
@@ -458,6 +475,14 @@ export const LibrariesPage = () => {
                 })}
               </Partition>
             </DragDropProvider>
+            {mobile && (
+              <div className={styles.settings}>
+                <Text color="secondary" size="small">
+                  {dragGuide}
+                </Text>
+                {anonymousSetting}
+              </div>
+            )}
           </ContentArea>
         </Container>
       </Main>

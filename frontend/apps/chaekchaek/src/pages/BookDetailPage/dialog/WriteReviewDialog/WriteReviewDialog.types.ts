@@ -1,5 +1,5 @@
 export type WriteReviewDialogProps = {
-  bookId: number;
+  bookId?: number | null;
   isbn: string;
   myRating: number | undefined;
   onReviewWritten: () => void;

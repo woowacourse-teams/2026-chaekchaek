@@ -104,14 +104,35 @@ try {
       const input = page.getByRole('textbox', { name: '책 검색' });
       await input.fill(book.title);
       await input.press('Enter');
-      const add = page.getByRole('button', { name: '내 서재에 담기', exact: true });
+      const add = page.getByRole('button', {
+        name: mobile ? '책 담기' : '내 서재에 담기',
+        exact: true,
+      });
       await add.waitFor();
       assert.equal(await add.evaluate((el) => getComputedStyle(el).cursor), 'pointer');
       await check('search');
-      await activate(page.getByText(book.title, { exact: true }).first());
+      await activate(page.getByRole('link', { name: book.title + ' 책 표지', exact: true }));
       await page.waitForURL('**/books/' + book.isbn13);
       await add.waitFor();
       await check('detail');
+      if (mobile) {
+        assert.ok(await page.locator('[data-main-nav]').isHidden());
+        const write = page.getByRole('button', { name: /이 순간의 감상 남기기/ });
+        const box = await write.boundingBox();
+        assert.ok(box && box.y >= 0 && box.y + box.height <= 844, JSON.stringify(box));
+        await activate(write);
+        const form = page.getByRole('dialog', { name: '감상 남기기' });
+        await form.waitFor();
+        const sheet = await form.locator('.ui-Dialog-Container').boundingBox();
+        assert.ok(sheet && Math.abs(sheet.y + sheet.height - 844) < 2);
+        await page.goBack();
+        await form.waitFor({ state: 'detached' });
+        assert.ok(page.url().endsWith('/books/' + book.isbn13));
+        await page.goForward();
+        await form.waitFor();
+        await page.goBack();
+        await form.waitFor({ state: 'detached' });
+      }
       await activate(add);
       const dialog = page.getByRole('dialog', { name: '책장 선택하기' });
       await dialog.getByText('다시 읽고 싶은 책').waitFor();
@@ -148,7 +169,10 @@ try {
       const like = await footer.getByRole('button', { name: /좋아요/ }).boundingBox();
       const replies = await footer.getByText(/^답글/).boundingBox();
       assert.ok(divider && divider.height === 1, JSON.stringify(divider));
-      assert.ok(like && replies && Math.abs(like.y - replies.y) < 1, JSON.stringify({ like, replies }));
+      assert.ok(
+        like && replies && Math.abs(like.y - replies.y) < 1,
+        JSON.stringify({ like, replies }),
+      );
       await activate(page.getByRole('link', { name: '내 서재', exact: true }));
       await page.getByRole('link', { name: '다시 읽고 싶은 책' }).waitFor();
       await check('libraries');

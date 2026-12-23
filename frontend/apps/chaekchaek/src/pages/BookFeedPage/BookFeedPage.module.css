@@ -1,0 +1,16 @@
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 32px 16px;
+  color: var(--chaek-color-text-secondary);
+  font-size: 15px;
+}
+
+@media (max-width: 767px) {
+  .feed:global(.ui-ContentArea) {
+    padding: 0 clamp(16px, 5vw, 24px) 16px;
+  }
+}

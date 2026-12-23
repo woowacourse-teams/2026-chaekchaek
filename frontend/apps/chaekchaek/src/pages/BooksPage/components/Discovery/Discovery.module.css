@@ -1,0 +1,126 @@
+.discovery {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+  color: var(--chaek-color-text-primary);
+}
+
+.discovery h2 {
+  margin: 0 0 14px;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.discovery p,
+.discovery ul,
+.discovery ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discovery p {
+  color: var(--chaek-color-text-secondary);
+  font-size: 14px;
+}
+
+.discovery img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  background-color: var(--chaek-color-surface-subtle);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
+}
+
+.discovery strong,
+.reviews p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.42;
+}
+
+.discovery .books {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(128px, calc((100% - 28px) / 3));
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  padding-bottom: 6px;
+}
+
+.books li {
+  scroll-snap-align: start;
+}
+
+.books a {
+  display: block;
+  outline-offset: -3px;
+}
+
+.cover {
+  position: relative;
+  margin-bottom: 9px;
+}
+
+.cover span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 27px;
+  border-radius: 4px 0 6px;
+  background-color: var(--chaek-color-surface-inverse);
+  color: var(--chaek-color-text-inverse);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.counts,
+.reviews span {
+  color: var(--chaek-color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin-top: 4px;
+}
+
+.reviews a {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+
+.reviews li:first-child a {
+  padding-top: 0;
+}
+
+.reviews li + li {
+  border-top: 1px solid var(--chaek-color-border-navigation);
+}
+
+.reviews strong {
+  font-size: 15px;
+  -webkit-line-clamp: 1;
+}
+
+.reviews p {
+  margin: 3px 0 4px;
+}

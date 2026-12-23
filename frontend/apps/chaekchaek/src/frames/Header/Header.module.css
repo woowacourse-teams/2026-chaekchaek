@@ -219,3 +219,25 @@
     border: 0;
   }
 }
+
+.more { display: none; }
+.links { display: grid; gap: 4px; }
+.links a { padding: 14px 4px; color: inherit; text-decoration: none; }
+.links a:hover { text-decoration: underline; }
+
+@media (max-width: 767px) {
+  .wrap[data-book] { padding-inline: 12px; }
+  .wrap[data-book] .brand { display: contents; }
+  .wrap[data-book] .back { margin: 0; }
+  .wrap[data-book] .actions, .wrap[data-book] .frame-Header-Nav { display: none; }
+  .more {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+  }
+}

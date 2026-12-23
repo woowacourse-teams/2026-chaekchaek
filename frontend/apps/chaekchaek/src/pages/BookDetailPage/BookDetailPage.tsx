@@ -1,3 +1,4 @@
+import { useDialogForward } from '@/hooks/useDialogForward';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
@@ -7,11 +8,11 @@ import { Main } from '@/frames';
 import { Container } from '@/frames/Container';
 import { ScrollToTopButton } from '@/frames/ScrollToTopButton';
 
-// import DummyLargeImgBox from '../../components/ImgBox/imgs/dummy-large.png';
-import { Split } from '@chaekchaek/design-system';
+import { Button, Split } from '@chaekchaek/design-system';
 
 import { track } from '@/analytics/track';
 
+import { useMobile } from '@/hooks/useMobile';
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
 
 import { getBooksIsbn } from '@/services/apis/booksIsbn/repository';
@@ -25,11 +26,14 @@ import { RegisterBookToLibraryDialog } from '@/shared/RegisterBookToLibrary';
 
 import styles from './BookDetailPage.module.css';
 import { BookOverview } from './components/BookOverview';
+import { MobileBookSummary } from './components/MobileBookSummary';
 import { BookInfo } from './components/BookInfo';
 import { BookReviews } from './components/BookReviews';
+import type { FeedType, SortType } from './components/BookReviews/BookReviews.types';
 import { BookQuestion } from './components/BookQuestion';
 
 export const BookDetailPage = () => {
+  const isMobile = useMobile();
   const { isbn = '' } = useParams<{ isbn: string }>();
 
   const getBooksIsbnLoadData = useCallback(async () => {
@@ -38,7 +42,7 @@ export const BookDetailPage = () => {
 
   const {
     refetch: refetchGetBooksIsbnLoadData,
-    status: { data },
+    status: { data, status: bookStatus },
   } = useLoadData({
     queryFn: getBooksIsbnLoadData,
   });
@@ -63,27 +67,9 @@ export const BookDetailPage = () => {
     handleOpenDialog('RegisterBookToLibraryDialog');
   };
 
-  const [reviewsRequestParams, setReviewsRequestParams] = useState<{
-    page: number;
-    feed: 'ALL' | 'MINE';
-    sort: 'LATEST' | 'OLDEST' | 'POPULAR';
-  }>({
-    page: 1,
-    feed: 'ALL',
-    sort: 'LATEST',
-  });
-  const handleChangeReviewRequestParams = ({
-    name,
-    value,
-  }: {
-    name: 'page' | 'feed' | 'sort';
-    value: any;
-  }) => {
-    setReviewsRequestParams((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
+  const [feed, setFeed] = useState<FeedType>('ALL');
+  const [selectedSort, setSelectedSort] = useState<SortType>();
+  const sort = selectedSort ?? (isMobile ? 'POPULAR' : 'LATEST');
 
   const getBooksBookIdReviewsLoadData = useCallback(
     async ({ pageParam }: { pageParam: number }) => {
@@ -91,8 +77,8 @@ export const BookDetailPage = () => {
       return await getBooksBookIdReviews(
         {
           page: pageParam,
-          feed: reviewsRequestParams.feed,
-          sort: reviewsRequestParams.sort,
+          feed,
+          sort,
           bookId: data?.bookId,
         },
         guest && guest?.guestToken
@@ -102,39 +88,34 @@ export const BookDetailPage = () => {
           : undefined,
       );
     },
-    [
-      data?.bookId,
-      guest?.guestToken,
-      isAuthenticated,
-      reviewsRequestParams.feed,
-      reviewsRequestParams.sort,
-    ],
+    [data?.bookId, guest?.guestToken, isAuthenticated, feed, sort],
   );
 
   const {
-    status: { data: reviewsDataAll },
+    status: { data: reviewsDataAll, status: reviewStatus },
+    refetch: refetchReviews,
     fetchNextPage,
   } = useInfiniteLoadData({
     queryFn: getBooksBookIdReviewsLoadData,
     initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      return lastPage?.nextPage || 1;
-    },
+    getNextPageParam: (lastPage) => lastPage?.nextPage ?? 0,
   });
 
-  const reviewsData = (reviewsDataAll?.pages ?? []).flatMap((page) => page?.items).filter(Boolean);
+  const reviewsData = (reviewsDataAll?.pages ?? []).flatMap((page) => page?.items ?? []);
   const totalCount = reviewsDataAll?.pages?.[0]?.totalCount || 0;
 
   useEffect(() => {
+    if (
+      reviewStatus !== 'success' ||
+      !reviewsDataAll?.pages[reviewsDataAll.pages.length - 1]?.nextPage
+    )
+      return;
     const handleScroll = async () => {
       const scrollTop = document.documentElement.scrollTop;
       const scrollHeight = document.documentElement.scrollHeight;
       const clientHeight = document.documentElement.clientHeight;
 
       if (clientHeight >= scrollHeight - scrollTop) {
-        if (reviewsDataAll?.pages?.[reviewsDataAll?.pages.length - 1]?.nextPage === null) {
-          return;
-        }
         await fetchNextPage();
       }
     };
@@ -143,8 +124,7 @@ export const BookDetailPage = () => {
     return () => {
       window.removeEventListener('scroll', handleScroll);
     };
-  }, [reviewsDataAll]);
-
+  }, [reviewsDataAll, reviewStatus, fetchNextPage]);
 
   const handleBookRegistered = async ({ added, removed }: { added: boolean; removed: boolean }) => {
     await refetchGetBooksIsbnLoadData();
@@ -167,6 +147,9 @@ export const BookDetailPage = () => {
     if (!isAuthenticated) return handleOpenLoginDialog();
     setDialog(dialog);
   };
+  useDialogForward('select-shelf', (selected) => {
+    if (isAuthenticated && selected === isbn) setDialog('RegisterBookToLibraryDialog');
+  });
   const handleCloseDialog = () => {
     setDialog(null);
   };
@@ -175,16 +158,11 @@ export const BookDetailPage = () => {
     switch (dialog) {
       case 'RegisterBookToLibraryDialog':
         return (
-          data && (
-            <RegisterBookToLibraryDialog
-              book={{
-                isbn: data.isbn13,
-                bookId: data.bookId,
-              }}
-              onBookRegistered={handleBookRegistered}
-              onClose={handleCloseDialog}
-            />
-          )
+          <RegisterBookToLibraryDialog
+            book={{ isbn, bookId: data?.bookId }}
+            onBookRegistered={handleBookRegistered}
+            onClose={handleCloseDialog}
+          />
         );
       default:
         return null;
@@ -193,6 +171,22 @@ export const BookDetailPage = () => {
 
   const dialogElement = renderDialog(dialog);
 
+  if (bookStatus === 'error') {
+    return (
+      <Layout>
+        <Header />
+        <Main>
+          <div className={styles.notice} role="alert">
+            책 정보를 불러오지 못했어요.
+            <Button variant="secondary" onClick={refetchGetBooksIsbnLoadData}>
+              다시 시도
+            </Button>
+          </div>
+        </Main>
+      </Layout>
+    );
+  }
+
   return (
     <Layout floating={<ScrollToTopButton />}>
       <Header />
@@ -200,52 +194,77 @@ export const BookDetailPage = () => {
         <Container>
           <Split className={styles.detail}>
             <Split.Top>
-              <BookOverview
-                myRating={data?.myRecord?.myRating}
-                category={data?.category}
-                publishedDate={data?.publishedDate}
-                title={data?.title}
-                authors={data?.authors}
-                publisher={data?.publisher}
-                description={data?.description}
-                averageRating={data?.averageRating}
-                ratingCount={data?.ratingCount}
-                reviewCount={data?.reviewCount}
-                replyCount={data?.replyCount}
-                coverImageUrl={data?.coverImageUrl}
-              />
+              {isMobile ? (
+                data && (
+                  <MobileBookSummary
+                    book={data}
+                    onRegisterBookToLibrary={handleRegisterBookToLibrary}
+                  />
+                )
+              ) : (
+                <BookOverview
+                  myRating={data?.myRecord?.myRating}
+                  category={data?.category}
+                  publishedDate={data?.publishedDate}
+                  title={data?.title}
+                  authors={data?.authors}
+                  publisher={data?.publisher}
+                  description={data?.description}
+                  averageRating={data?.averageRating}
+                  ratingCount={data?.ratingCount}
+                  reviewCount={data?.reviewCount}
+                  replyCount={data?.replyCount}
+                  coverImageUrl={data?.coverImageUrl}
+                />
+              )}
             </Split.Top>
-            <Split.Side className={styles.info}>
-              <BookInfo
-                category={data?.category}
-                publishedDate={data?.publishedDate}
-                isbn13={data?.isbn13}
-                authors={data?.authors}
-                translators={data?.translators}
-                isRegisteredInMyLibrary={data?.isRegisteredInMyLibrary}
-                onRegisterBookToLibrary={handleRegisterBookToLibrary}
-                purchaseUrl={data?.purchaseUrl}
-              />
-            </Split.Side>
+            {!isMobile && (
+              <Split.Side className={styles.info}>
+                <BookInfo
+                  category={data?.category}
+                  publishedDate={data?.publishedDate}
+                  isbn13={data?.isbn13}
+                  authors={data?.authors}
+                  translators={data?.translators}
+                  isRegisteredInMyLibrary={data?.isRegisteredInMyLibrary}
+                  onRegisterBookToLibrary={handleRegisterBookToLibrary}
+                  purchaseUrl={data?.purchaseUrl}
+                />
+              </Split.Side>
+            )}
             <Split.Content>
-              {data?.bookQuestion && <BookQuestion {...data?.bookQuestion} />}
+              {!isMobile && data?.bookQuestion && <BookQuestion {...data?.bookQuestion} />}
 
               <BookReviews
+                isMobile={isMobile}
+                isBookLoaded={!!data}
+                isEmpty={
+                  !!data &&
+                  reviewStatus === 'success' &&
+                  (!data.bookId || reviewsDataAll?.pages[0]?.totalCount === 0)
+                }
                 isbn={isbn}
                 {...(data?.bookId && { bookId: data?.bookId })}
-                sort={reviewsRequestParams.sort}
-                feed={reviewsRequestParams.feed}
+                sort={sort}
+                feed={feed}
                 count={totalCount}
                 myRating={data?.myRecord?.myRating}
                 reviews={reviewsData}
-                onSortChange={(sort) => {
-                  handleChangeReviewRequestParams({ name: 'sort', value: sort });
-                }}
-                onFeedChange={(feed) => {
-                  handleChangeReviewRequestParams({ name: 'feed', value: feed });
-                }}
+                onSortChange={setSelectedSort}
+                onFeedChange={setFeed}
                 onReviewsRefresh={refetchGetBooksIsbnLoadData}
               />
+              {reviewStatus === 'error' && (
+                <div className={styles.notice} role="alert">
+                  감상을 불러오지 못했어요.
+                  <Button
+                    variant="secondary"
+                    onClick={reviewsDataAll ? fetchNextPage : refetchReviews}
+                  >
+                    다시 시도
+                  </Button>
+                </div>
+              )}
             </Split.Content>
           </Split>
         </Container>

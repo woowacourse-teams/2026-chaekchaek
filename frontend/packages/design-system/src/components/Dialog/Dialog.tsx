@@ -12,6 +12,7 @@ import { Container } from './Container';
 import { Header } from './Header';
 import { Body } from './Body';
 import { Footer } from './Footer';
+import { useDialogBack } from './useDialogBack';
 
 import type { Props } from './';
 
@@ -25,6 +26,7 @@ export const Dialog = <T extends ElementType>(props: Props<T>) => {
     size = 'medium',
     onClose,
     dismissible = false,
+    dialogKey,
     sx,
     style,
     'aria-label': label,
@@ -47,6 +49,7 @@ export const Dialog = <T extends ElementType>(props: Props<T>) => {
   const customStyles = { ...spacingStyle, ...style };
 
   const dialog = useRef<HTMLDialogElement>(null);
+  useDialogBack(dialogKey, onClose, dismissible);
 
   useLayoutEffect(() => {
     const element = dialog.current;

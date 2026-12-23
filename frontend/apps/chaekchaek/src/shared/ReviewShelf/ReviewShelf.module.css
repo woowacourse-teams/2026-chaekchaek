@@ -1,0 +1,25 @@
+.action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  width: fit-content;
+  max-width: 100%;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--chaek-color-text-primary);
+  background: var(--chaek-color-surface-canvas);
+  border: 1px solid var(--chaek-color-border-divider);
+  border-radius: 12px;
+  padding: 6px 11px;
+  cursor: pointer;
+}
+.action[data-included="true"] {
+  background: #f58b31;
+  color: #38200b;
+  border-color: transparent;
+}
+.action:is(:hover, :active) { filter: brightness(.95); }

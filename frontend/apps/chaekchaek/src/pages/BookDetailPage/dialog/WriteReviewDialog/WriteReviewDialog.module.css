@@ -1,0 +1,91 @@
+.fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.fields textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.fields textarea:focus-visible {
+  border-color: var(--chaek-color-border-strong);
+}
+
+.content textarea {
+  height: 110px;
+}
+
+.quote textarea {
+  height: 90px;
+}
+
+.required,
+.optional,
+.count,
+.author,
+.error {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.required,
+.error {
+  color: #b3261e;
+}
+
+.optional,
+.count,
+.author {
+  color: var(--chaek-color-text-secondary);
+}
+
+.details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.spoiler {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.spoiler input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--chaek-color-surface-accent);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.author,
+.error {
+  margin: 0;
+}
+
+.author strong {
+  color: var(--chaek-color-text-primary);
+  margin-right: 8px;
+}
+
+@media (max-width: 600px) {
+  .content textarea {
+    height: clamp(110px, 19dvh, 172px);
+  }
+
+  .quote textarea {
+    height: clamp(80px, 11dvh, 100px);
+  }
+}

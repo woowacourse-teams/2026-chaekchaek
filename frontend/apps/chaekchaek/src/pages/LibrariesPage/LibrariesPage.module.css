@@ -1,0 +1,60 @@
+@media (max-width: 767px) {
+  .heading {
+    margin: 0;
+    font: inherit;
+  }
+
+  .action:global(.ui-IconButton),
+  .handle:global(.ui-IconButton) {
+    width: 44px;
+    height: 44px;
+    flex: none;
+  }
+
+  .handle {
+    touch-action: none;
+  }
+
+  .name,
+  .count {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .count {
+    min-width: 44px;
+    justify-content: flex-end;
+    white-space: nowrap;
+  }
+
+  .shelf:global(.ui-Showcase) {
+    min-height: 220px;
+    padding-bottom: 7px;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .shelf :global(.ui-ConstrainedImgBox) {
+    display: block;
+  }
+
+  .shelf img {
+    -webkit-user-drag: none;
+  }
+
+  .settings {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+  }
+}

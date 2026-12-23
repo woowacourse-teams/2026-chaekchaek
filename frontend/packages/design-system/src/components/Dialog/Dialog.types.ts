@@ -10,6 +10,7 @@ export type OwnProps = {
   size?: 'medium' | 'large';
   onClose: OnClose;
   dismissible?: boolean | undefined;
+  dialogKey?: string;
 };
 
 export type Props<T extends ElementType = AS> = PolymorphicProps<T, OwnProps>;

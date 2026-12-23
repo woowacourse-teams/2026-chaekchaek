@@ -86,3 +86,20 @@ it('세션 저장소가 차단되어도 로그인 시도와 기본 홈 복귀를
   expect(rememberPage).not.toThrow();
   expect(takeReturnPath()).toBe('/intro');
 });
+
+it('회원 조회가 실패해도 서재에서 다른 탭으로 이동할 수 있다', async () => {
+  server.use(
+    http.get(ENV.APP_API_URL + '/api/v1/members/me', () => new HttpResponse(null, { status: 503 })),
+  );
+  render(
+    <MemoryRouter initialEntries={['/libraries']}>
+      <AuthProvider>
+        <ProtectedRoute>회원 서재</ProtectedRoute>
+      </AuthProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent('로그인 상태');
+  expect(screen.getByRole('link', { name: '발견' })).toHaveAttribute('href', '/books');
+  expect(screen.getByRole('button', { name: '다시 확인하기' })).toBeEnabled();
+  expect(screen.queryByText('회원 서재')).toBeNull();
+});

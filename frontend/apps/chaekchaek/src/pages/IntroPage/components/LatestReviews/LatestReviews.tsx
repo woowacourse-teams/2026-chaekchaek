@@ -16,6 +16,7 @@ import { useLoadData } from '@/services/core/useLoadData';
 import { getHomeLatestReviews } from '@/services/apis/homeLatestReviews/repository';
 
 import { ROUTES } from '@/constants/routes';
+import { useReviewShelf } from '@/shared/ReviewShelf';
 import { AuthorAvatar } from '@/shared/AuthorAvatar';
 
 import { track } from '@/analytics/track';
@@ -23,11 +24,13 @@ import { track } from '@/analytics/track';
 import styles from './LatestReviews.module.css';
 
 export const LatestReviews = () => {
+  const shelf = useReviewShelf();
   const getHomeLatestReviewsLoadData = useCallback(async () => {
     return await getHomeLatestReviews({});
   }, []);
   const {
-    status: { data },
+    status: { data, status },
+    refetch,
   } = useLoadData({
     queryFn: getHomeLatestReviewsLoadData,
   });
@@ -92,8 +95,14 @@ export const LatestReviews = () => {
         </Link>
       </div>
 
+      {status === 'error' && (
+        <button type="button" className={styles.retry} onClick={() => void refetch()}>
+          최근 감상 다시 불러오기
+        </button>
+      )}
       <div className={styles.cards}>
         {data?.reviews.map((review, index) => {
+          if ('isSpoiler' in review && review.isSpoiler) return null;
           return (
             <Partition key={review.bookId + '-' + index} className={styles.card}>
               <Partition.Item>
@@ -117,9 +126,12 @@ export const LatestReviews = () => {
                       <Shell>
                         <Shell.Content
                           title={
-                            <Link to={`/books/${review.isbn13}`} onClick={handleClickReview}>
-                              {review.bookTitle}
-                            </Link>
+                            <>
+                              <Link to={`/books/${review.isbn13}`} onClick={handleClickReview}>
+                                {review.bookTitle}
+                              </Link>
+                              {shelf.button(review.isbn13)}
+                            </>
                           }
                           content={
                             <>
@@ -142,9 +154,14 @@ export const LatestReviews = () => {
                       </Link>
                     </Entry.Body>
                     <Entry.Footer>
-                      <span className={styles.replies}>
+                      <Link
+                        className={styles.replies}
+                        to={`/books/${review.isbn13}`}
+                        onClick={handleClickReview}
+                      >
                         <Icon.CommentIcon /> 답글 {review.replyCount}
-                      </span>
+                        <span aria-hidden="true">↗</span>
+                      </Link>
                     </Entry.Footer>
                   </Entry.Main>
                 </Entry>
@@ -153,6 +170,7 @@ export const LatestReviews = () => {
           );
         })}
       </div>
+      {shelf.dialog}
       {dialogElement}
     </div>
   );

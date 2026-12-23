@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-import type { Options, Status, Result } from './useInfiniteLoadData.types';
+import type { Options, Status, Result, InfiniteData } from './useInfiniteLoadData.types';
 import { RequestAjaxError } from '../http/requestAjaxError';
 
 export const useInfiniteLoadData = <TData = unknown>({
@@ -14,88 +14,59 @@ export const useInfiniteLoadData = <TData = unknown>({
     error: null,
   });
 
-  const lastDataRef = useRef<TData | null>(null);
+  const pages = useRef<InfiniteData<TData> | null>(null);
+  const requestId = useRef(0);
+  const pending = useRef(false);
 
-  const fetchData = useCallback(
-    async ({ pageParam }: { pageParam: number }): Promise<TData | void> => {
-      setStatus((prev) => ({
-        ...prev,
-        status: 'loading',
-      }));
-
-      try {
-        const data = (await queryFn({ pageParam: pageParam })) as TData;
-
-        setStatus({
-          status: 'success',
-          data: {
-            pages: [data],
-            pageParams: [pageParam],
-          },
-          error: null,
-        });
-
-        lastDataRef.current = data;
-
-        return data;
-      } catch (error) {
-        setStatus({
-          status: 'error',
-          data: null,
-          error: error instanceof RequestAjaxError ? error?.data : error,
-        });
-      }
-    },
-    [queryFn, lastDataRef],
-  );
-
-  const fetchNextData = useCallback(
-    async ({ pageParam }: { pageParam: number }): Promise<TData | void> => {
-      setStatus((prev) => ({
-        ...prev,
-        status: 'loading',
-      }));
+  const load = useCallback(
+    async (pageParam: number, previous: InfiniteData<TData> | null) => {
+      const id = ++requestId.current;
+      pending.current = true;
+      setStatus({ status: 'loading', data: previous, error: null });
 
       try {
-        const data = (await queryFn({ pageParam: pageParam })) as TData;
-
-        setStatus((prev) => ({
-          status: 'success',
-          data: {
-            pages: [...((prev.data?.pages ?? []) as TData[]), data],
-            pageParams: [...((prev.data?.pageParams ?? []) as number[]), pageParam],
-          },
-          error: null,
-        }));
-
-        lastDataRef.current = data;
-
-        return data;
+        const page = await queryFn({ pageParam });
+        if (id !== requestId.current) return;
+        const data = {
+          pages: [...(previous?.pages ?? []), page],
+          pageParams: [...(previous?.pageParams ?? []), pageParam],
+        };
+        pages.current = data;
+        setStatus({ status: 'success', data, error: null });
+        return page;
       } catch (error) {
+        if (id !== requestId.current) return;
         setStatus({
           status: 'error',
-          data: null,
-          error: error instanceof RequestAjaxError ? error?.data : error,
+          data: previous,
+          error: error instanceof RequestAjaxError ? error.data : error,
         });
+        return undefined;
+      } finally {
+        if (id === requestId.current) pending.current = false;
       }
     },
-    [queryFn, lastDataRef],
+    [queryFn],
   );
 
   const refetch = useCallback(() => {
-    return fetchData({
-      pageParam: initialPageParam,
-    });
-  }, [fetchData]);
+    pages.current = null;
+    return load(initialPageParam, null);
+  }, [load, initialPageParam]);
 
   const fetchNextPage = useCallback(async () => {
-    return fetchNextData({
-      pageParam: getNextPageParam(lastDataRef.current),
-    });
-  }, [fetchData, getNextPageParam]);
+    const previous = pages.current;
+    if (pending.current || !previous) return;
+    const next = getNextPageParam(previous.pages[previous.pages.length - 1] ?? null);
+    if (!next || previous.pageParams.includes(next)) return;
+    return load(next, previous);
+  }, [load, getNextPageParam]);
 
   useEffect(() => {
-    refetch();
+    void refetch();
+    return () => {
+      requestId.current++;
+    };
   }, [refetch]);
 
   return { status, refetch, fetchNextPage };

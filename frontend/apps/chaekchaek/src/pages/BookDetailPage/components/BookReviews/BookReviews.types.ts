@@ -35,6 +35,9 @@ export type BookReview = {
 };
 
 export type BookReviewsProps = {
+  isMobile: boolean;
+  isBookLoaded: boolean;
+  isEmpty: boolean;
   bookId?: number;
   isbn: string;
   feed: FeedType;

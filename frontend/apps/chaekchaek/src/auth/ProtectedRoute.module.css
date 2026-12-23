@@ -1,0 +1,5 @@
+.message {
+  padding: clamp(32px, 10vh, 96px) 20px;
+  text-align: center;
+}
+.message p { margin-bottom: 20px; }

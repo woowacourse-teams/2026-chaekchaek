@@ -6,7 +6,7 @@ export type Options<TData = unknown> = {
   getNextPageParam: (lastData: TData | null) => number;
 };
 
-type InfiniteData<TData> = {
+export type InfiniteData<TData> = {
   pages: TData[];
   pageParams: number[];
 };
@@ -23,9 +23,9 @@ type SuccessStatus<TData> = {
   error: null;
 };
 
-type ErrorStatus = {
+type ErrorStatus<TData> = {
   status: 'error';
-  data: null;
+  data: InfiniteData<TData> | null;
   error: unknown;
 };
 
@@ -36,7 +36,7 @@ type LoadingStatus<TData> = {
 };
 
 export type Status<TData = unknown> =
-  IdleStatus | SuccessStatus<TData> | ErrorStatus | LoadingStatus<TData>;
+  IdleStatus | SuccessStatus<TData> | ErrorStatus<TData> | LoadingStatus<TData>;
 
 export type Result<TData = unknown> = {
   status: Status<TData>;

@@ -8,19 +8,24 @@ import { Main } from '@/frames';
 import { Container } from '@/frames/Container';
 import { ScrollToTopButton } from '@/frames/ScrollToTopButton';
 
-import { Title, ContentArea } from '@chaekchaek/design-system';
+import { Button, Title, ContentArea } from '@chaekchaek/design-system';
 
+import { useMobile } from '@/hooks/useMobile';
+import { useReviewShelf } from '@/shared/ReviewShelf';
 import { useInfiniteLoadData } from '@/services/core/useInfiniteLoadData';
 import { getFeedReviews } from '@/services/apis/feedReviews/repository';
 
 import { BookFeed } from './components/BookFeed';
+import styles from './BookFeedPage.module.css';
 
 type Position = { target: string; top: number; scroll: number; pages: number };
 const positions = new Map<string, Position>();
 
 export const BookFeedPage = () => {
-  const getFeedReviewsLoadData = useCallback(async ({ pageParam }: { pageParam: number }) => {
-    return await getFeedReviews({ page: pageParam });
+  const mobile = useMobile();
+  const shelf = useReviewShelf();
+  const getFeedReviewsLoadData = useCallback(({ pageParam }: { pageParam: number }) => {
+    return getFeedReviews({ page: pageParam });
   }, []);
 
   const {
@@ -30,9 +35,7 @@ export const BookFeedPage = () => {
   } = useInfiniteLoadData({
     queryFn: getFeedReviewsLoadData,
     initialPageParam: 1,
-    getNextPageParam: (lastPage) => {
-      return lastPage?.nextPage ?? 0;
-    },
+    getNextPageParam: (lastPage) => lastPage?.nextPage ?? 0,
   });
 
   const { key } = useLocation();
@@ -70,9 +73,9 @@ export const BookFeedPage = () => {
 
   useLayoutEffect(() => {
     const saved = restoring.current;
-    if (!saved || status === 'loading' || status === 'idle') return;
+    if (!saved || status !== 'success') return;
     const link = document.getElementById(saved.target);
-    if (!link && status === 'success' && hasMore && pages.length < Math.min(saved.pages, 5)) {
+    if (!link && hasMore && pages.length < Math.min(saved.pages, 5)) {
       void loadNext();
       return;
     }
@@ -95,6 +98,8 @@ export const BookFeedPage = () => {
       const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
       if (clientHeight + scrollTop >= scrollHeight - 1) void loadNext();
     };
+    const { clientHeight, scrollHeight } = document.documentElement;
+    if (clientHeight > 0 && scrollHeight <= clientHeight) handleScroll();
     window.addEventListener('scroll', handleScroll);
     window.addEventListener('wheel', cancel);
     window.addEventListener('touchstart', cancel);
@@ -112,24 +117,45 @@ export const BookFeedPage = () => {
       <Header />
       <Main>
         <Container>
-          <ContentArea spacing="large">
-            <Title level="main" description="독자들이 남긴 따끈따끈한 문장들" sx={{ mb: 4 }}>
-              전체 감상 피드
-            </Title>
+          <ContentArea spacing={mobile ? 'none' : 'large'} className={styles.feed}>
+            {!mobile && (
+              <Title level="main" description="독자들이 남긴 따끈따끈한 문장들" sx={{ mb: 4 }}>
+                전체 감상 피드
+              </Title>
+            )}
 
             {feedReviews.map((review) => {
               return (
                 <BookFeed
                   key={review.reviewId}
                   review={review}
-                  onFeedRefresh={refetch}
+                  renderShelfButton={mobile ? shelf.button : undefined}
                   onOpen={savePosition}
                 />
               );
             })}
+            {(status === 'idle' || status === 'loading') && (
+              <p className={styles.notice} role="status">
+                감상을 불러오고 있어요.
+              </p>
+            )}
+            {status === 'success' && !hasMore && !feedReviews.length && (
+              <p className={styles.notice} role="status">
+                아직 독자들이 남긴 감상이 없어요.
+              </p>
+            )}
+            {status === 'error' && (
+              <div className={styles.notice} role="alert">
+                {pages.length ? '다음 감상을 불러오지 못했어요.' : '감상을 불러오지 못했어요.'}
+                <Button variant="secondary" onClick={hasMore ? fetchNextPage : refetch}>
+                  다시 시도
+                </Button>
+              </div>
+            )}
           </ContentArea>
         </Container>
       </Main>
+      {shelf.dialog}
     </Layout>
   );
 };

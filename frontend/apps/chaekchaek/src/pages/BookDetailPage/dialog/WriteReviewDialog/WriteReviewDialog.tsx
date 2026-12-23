@@ -1,267 +1,231 @@
-import { useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
+import { useRef, useState, type SubmitEvent } from 'react';
 
-import { Button, Dialog, Field, Radio, Rating, Text, Textarea } from '@chaekchaek/design-system';
+import { Button, Dialog, Field, Rating, Textarea } from '@chaekchaek/design-system';
 
 import { track } from '@/analytics/track';
-
+import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
 import { useFormValues } from '@/hooks/useFormValues';
-import { useExecute } from '@/services/core/useExecute';
 import { postBooksBookIdReviews } from '@/services/apis/booksBookIdReviews/repository';
 import { postBooksByIsbnIsbn13Reviews } from '@/services/apis/booksByIsbnIsbn13Reviews/repository';
 import { putBooksByIsbnIsbn13Rating } from '@/services/apis/booksByIsbnIsbn13Rating/repository';
 
-import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
-
-import { validateReview } from './validator';
+import { CONTENT_LIMIT, QUOTE_LIMIT, validateReview } from './validator';
 import type { ReviewFormValues } from './validator';
-
+import styles from './WriteReviewDialog.module.css';
 import type { WriteReviewDialogProps } from './WriteReviewDialog.types';
 
-const compact = <T extends object>(obj: T) =>
-  Object.fromEntries(Object.entries(obj).filter(([, value]) => value !== undefined)) as Partial<T>;
-
-const buildReviewRequest = (formValues: ReviewFormValues) => {
-  return {
-    content: formValues.content,
-    isSpoiler: formValues.isSpoiler,
-    ...compact({
-      quote: formValues.quote || undefined,
-    }),
-  };
-};
-
-const RatingMessages = {
+const ratingMessages: Record<number, string> = {
   0: '선택 안 함',
   0.5: '아쉬웠어요',
-  1.0: '별로였어요',
+  1: '별로였어요',
   1.5: '조금 아쉬웠어요',
-  2.0: '아쉬운 점이 많았어요',
+  2: '아쉬운 점이 많았어요',
   2.5: '그저 그랬어요',
-  3.0: '괜찮았어요',
+  3: '괜찮았어요',
   3.5: '꽤 좋았어요',
-  4.0: '좋았어요',
+  4: '좋았어요',
   4.5: '정말 좋았어요',
-  5.0: '최고였어요',
+  5: '최고였어요',
 };
 
-const getRatingMessageNumber = (rating: number) => {
-  return Math.round(rating * 2) / 2;
-};
+type SubmitStatus = 'idle' | 'saving' | 'reviewFailed' | 'ratingFailed';
 
 export const WriteReviewDialog = ({
   bookId,
   isbn,
-  myRating: defaultRating,
+  myRating = 0,
   onReviewWritten,
   onClose,
 }: WriteReviewDialogProps) => {
   const { isAuthenticated, guest, user } = useAuthContext();
-
-  const { values, errors, onChange, isValid, valids } = useFormValues<ReviewFormValues>({
-    initialValues: {
-      content: '',
-      isSpoiler: false,
-      quote: '',
-    },
+  const { values, errors, onChange, onBlur, blur, isValid } = useFormValues<ReviewFormValues>({
+    initialValues: { content: '', isSpoiler: false, quote: '' },
     validate: validateReview,
   });
+  const [rating, setRating] = useState(myRating);
+  const [status, setStatus] = useState<SubmitStatus>('idle');
+  const hasTrackedRatingSelect = useRef(false);
+  const saving = status === 'saving';
+  const retryRating = status === 'ratingFailed';
+  const ratingChanged = isAuthenticated && rating !== myRating;
+  const hasDraft = Boolean(values.content || values.quote || values.isSpoiler || ratingChanged);
+  const contentError = blur.content && errors.content.find((rule) => !rule.valid)?.message;
+  const anonymous = !isAuthenticated || user?.displayAnonymous;
+  const nickname = isAuthenticated
+    ? user?.displayAnonymous
+      ? user.anonymousNickname
+      : user?.nickname
+    : guest?.nickname;
+  const ratingMessage = ratingMessages[Math.round(rating * 2) / 2];
 
-  const { mutate: postBookReviewMutate } = useExecute({ executeFn: postBooksBookIdReviews });
-  const { mutate: postBookReviewByIsbnMutate } = useExecute({
-    executeFn: postBooksByIsbnIsbn13Reviews,
-  });
-
-  const handleSpoilerClick = () => {
-    onChange({
-      target: {
-        id: 'isSpoiler',
-        value: !values.isSpoiler,
-      },
-    } as unknown as ChangeEvent<HTMLInputElement>);
+  const handleChangeRating = (score: number) => {
+    setRating(score);
+    if (!hasTrackedRatingSelect.current) {
+      track('rating_select');
+      hasTrackedRatingSelect.current = true;
+    }
   };
 
-  const handleSubmit = async (e: SubmitEvent) => {
-    e.preventDefault();
-
-    await Promise.all([writeReview(), ...(isAuthenticated ? [updateRating()] : [])]);
-
+  const finish = () => {
     onReviewWritten();
     onClose();
   };
 
+  const handleClose = () => {
+    if (saving) return;
+    if (retryRating) {
+      finish();
+      return;
+    }
+    if (hasDraft && !window.confirm('작성 중인 내용이 사라져요. 닫을까요?')) return;
+    onClose();
+  };
+
   const writeReview = async () => {
-    const requestData = buildReviewRequest(values);
-
-    const guestContext =
+    const data = {
+      content: values.content,
+      isSpoiler: values.isSpoiler,
+      ...(values.quote.trim() && { quote: values.quote }),
+    };
+    const context =
       !isAuthenticated && guest?.guestToken ? { guestToken: guest.guestToken } : undefined;
-
     if (bookId) {
-      await postBookReviewMutate(
-        {
-          bookId,
-          ...requestData,
-        },
-        guestContext,
-      );
+      await postBooksBookIdReviews({ bookId, ...data }, context);
     } else {
-      await postBookReviewByIsbnMutate(
-        {
-          isbn13: isbn,
-          ...requestData,
-        },
-        guestContext,
-      );
-    }
-
-    const actorType = user?.actorType ?? guest?.actorType;
-    const actorId = user?.actorId ?? guest?.actorId;
-
-    if (!(actorType && actorId)) return;
-    track('review_submit', {
-      actor_type: actorType,
-      actor_id: actorId,
-      isbn,
-    });
-  };
-
-  const [rating, setRating] = useState(defaultRating || 0);
-  const hasTrackedRatingSelectRef = useRef<boolean>(false);
-
-  const handleChangeRating = (rating: number) => {
-    setRating(rating);
-
-    if (!hasTrackedRatingSelectRef.current) {
-      track('rating_select');
-      hasTrackedRatingSelectRef.current = true;
+      await postBooksByIsbnIsbn13Reviews({ isbn13: isbn, ...data }, context);
     }
   };
 
-  const ratingMessageNumber = getRatingMessageNumber(rating);
-  const ratingMessage = RatingMessages[ratingMessageNumber as keyof typeof RatingMessages] || '-';
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!isValid || saving) return;
+    setStatus('saving');
 
-  const { mutate } = useExecute({
-    executeFn: putBooksByIsbnIsbn13Rating,
-  });
+    if (!retryRating) {
+      try {
+        await writeReview();
+      } catch {
+        setStatus('reviewFailed');
+        return;
+      }
 
-  const updateRating = async () => {
-    if (rating === defaultRating) return;
+      const actor = isAuthenticated ? user : guest;
+      if (actor) {
+        track('review_submit', { actor_type: actor.actorType, actor_id: actor.actorId, isbn });
+      }
+    }
 
-    await mutate({ isbn13: isbn, rating });
-
-    track('rating_submit');
+    if (ratingChanged) {
+      try {
+        await putBooksByIsbnIsbn13Rating({ isbn13: isbn, rating });
+      } catch {
+        setStatus('ratingFailed');
+        return;
+      }
+      track('rating_submit');
+    }
+    finish();
   };
 
   return (
-    <Dialog size="large" onClose={onClose}>
+    <Dialog
+      dialogKey="write-review"
+      size="large"
+      aria-label="감상 남기기"
+      onClose={handleClose}
+      dismissible={saving}
+    >
       <Dialog.Container>
-        <form>
+        <form onSubmit={handleSubmit} aria-busy={saving}>
           <Dialog.Header>감상 남기기</Dialog.Header>
-
           <Dialog.Body>
-            <Field>
-              <Field.Label>
-                느낀 점{' '}
-                <Text as="span">
-                  (
-                  <Text as="span" color="error">
-                    필수
-                  </Text>
-                  )
-                </Text>
-              </Field.Label>
-              <Field.Content>
+            <fieldset className={styles.fields} disabled={saving || retryRating}>
+              <Field>
+                <Field.Label as="label" htmlFor="content">
+                  감상 <span className={styles.required}>(필수)</span>
+                </Field.Label>
                 <Textarea
-                  height={100}
-                  placeholder="이 책을 읽으며 든 생각을 남겨보세요."
+                  className={styles.content}
                   id="content"
+                  required
+                  maxLength={CONTENT_LIMIT}
+                  aria-describedby="content-count content-error"
+                  aria-invalid={Boolean(contentError)}
+                  placeholder="이 책을 읽으며 든 생각을 남겨보세요."
                   value={values.content}
                   onChange={onChange}
+                  onBlur={onBlur}
                 />
-              </Field.Content>
-              {!valids.content && (
-                <Field.Description>{errors.content[0]?.message}</Field.Description>
-              )}
-            </Field>
-
-            <Field>
-              <Field.Content>
-                <Radio
-                  id="isSpoiler"
-                  name="isSpoiler"
-                  variant="accent"
-                  boxed={true}
-                  checked={values.isSpoiler}
-                  readOnly
-                  onClick={handleSpoilerClick}
-                >
-                  스포일러 포함
-                </Radio>
-              </Field.Content>
-            </Field>
-
-            <Field>
-              <Field.Label>
-                인상 깊은 문구
-                <Text as="span">
-                  (
-                  <Text as="span" color="muted">
-                    선택
-                  </Text>
-                  )
-                </Text>
-              </Field.Label>
-              <Field.Content>
+                <div className={styles.details}>
+                  <label className={styles.spoiler}>
+                    <input
+                      type="checkbox"
+                      id="isSpoiler"
+                      checked={values.isSpoiler}
+                      onChange={onChange}
+                    />
+                    스포일러 포함
+                  </label>
+                  <span id="content-count" className={styles.count}>
+                    {values.content.length.toLocaleString('ko-KR')} /{' '}
+                    {CONTENT_LIMIT.toLocaleString('ko-KR')}
+                  </span>
+                </div>
+                <span className={styles.error} id="content-error" role="alert">
+                  {contentError}
+                </span>
+              </Field>
+              <Field>
+                <Field.Label as="label" htmlFor="quote">
+                  인상 깊은 문구 <span className={styles.optional}>(선택)</span>
+                </Field.Label>
                 <Textarea
-                  variant="soft"
-                  height={90}
-                  placeholder="기억하고 싶은 문장을 옮겨 적어보세요."
+                  className={styles.quote}
                   id="quote"
+                  maxLength={QUOTE_LIMIT}
+                  placeholder="기억하고 싶은 문장을 옮겨 적어보세요."
                   value={values.quote}
                   onChange={onChange}
                 />
-              </Field.Content>
-            </Field>
-
-            <Text color="muted" sx={{ mt: 4 }}>
-              {((isAuthenticated && user?.displayAnonymous) || !isAuthenticated) && (
-                <strong>익명 공개</strong>
-              )}
-              <span>
-                ‘
-                {isAuthenticated
-                  ? !user?.displayAnonymous
-                    ? user?.nickname
-                    : user?.anonymousNickname
-                  : guest?.nickname}
-                ’(으)로 표시돼요
-              </span>
-            </Text>
-
-            {isAuthenticated && (
-              <Field sx={{ mt: 4 }}>
-                <Field.Label>별점 (선택)</Field.Label>
-                <Field.Content>
+              </Field>
+              <p className={styles.author}>
+                {anonymous && <strong>익명 공개</strong>}
+                {nickname ? `‘${nickname}’(으)로 표시돼요.` : '익명으로 표시돼요.'}
+              </p>
+              {isAuthenticated && (
+                <Field>
+                  <Field.Label>
+                    별점 <span className={styles.optional}>(선택)</span>
+                  </Field.Label>
                   <Rating
                     value={rating}
                     onChange={handleChangeRating}
-                    description={rating === 0 ? ratingMessage : `${rating} · ${ratingMessage}`}
+                    description={rating ? `${rating}점, ${ratingMessage}` : ratingMessage}
                     block
                   />
-                </Field.Content>
-              </Field>
-            )}
+                </Field>
+              )}
+            </fieldset>
           </Dialog.Body>
-
           <Dialog.Footer>
+            {status === 'reviewFailed' && (
+              <p className={styles.error} role="alert">
+                감상을 저장하지 못했어요. 다시 시도해 주세요.
+              </p>
+            )}
+            {retryRating && (
+              <p className={styles.error} role="alert">
+                감상은 등록됐지만 별점은 저장하지 못했어요.
+              </p>
+            )}
             <Button
-              type="button"
+              type="submit"
               variant="primary"
               size="large"
               block
-              disabled={!isValid}
-              onClick={handleSubmit}
+              disabled={!isValid || saving}
             >
-              감상 남기기
+              {saving ? '저장 중…' : retryRating ? '별점 다시 저장' : '감상 남기기'}
             </Button>
           </Dialog.Footer>
         </form>

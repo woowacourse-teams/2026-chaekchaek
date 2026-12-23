@@ -148,3 +148,31 @@
   .ui-Dialog-Container input, .ui-Dialog-Container textarea { font-size: 16px; }
   .ui-Dialog-Footer button { padding-inline: 10px; }
 }
+
+@media (max-width: 767px) {
+  .modal { container-type: size; }
+  .ui-Dialog {
+    place-items: end center;
+    padding: max(12px, env(safe-area-inset-top)) 0 0;
+  }
+
+  .ui-Dialog-Dim { background: rgb(9 10 12 / 48%); }
+
+  .ui-Dialog .ui-Dialog-Container {
+    width: 100%;
+    border-radius: 24px 24px 0 0;
+    padding: 18px max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+
+  .ui-Dialog-Close { top: 12px; right: max(12px, env(safe-area-inset-right)); }
+  .ui-Dialog-Body { padding-top: 8px; overscroll-behavior: contain; }
+  .ui-Dialog-Footer { padding-top: 12px; }
+  .ui-Dialog-Container input, .ui-Dialog-Container textarea { font-size: 16px; }
+}
+
+/* 키보드가 올라와 헤더와 저장 영역 사이에 공간이 없는 경우 시트 전체를 스크롤한다. */
+@container (max-height: 420px) {
+  .ui-Dialog-Container > form, .ui-Dialog-Body { display: block; overflow: visible; min-height: auto; }
+  .ui-Dialog-Container > * { flex-shrink: 0; }
+}

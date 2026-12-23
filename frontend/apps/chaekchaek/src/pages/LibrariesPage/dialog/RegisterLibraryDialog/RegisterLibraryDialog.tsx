@@ -1,6 +1,8 @@
-import { Button, Dialog, Field, FieldGroup, Input } from '@chaekchaek/design-system';
+import type { FormEvent } from 'react';
+import { Button, Dialog, Field, Input } from '@chaekchaek/design-system';
 
 import { useFormValues } from '@/hooks/useFormValues';
+import { useMobile } from '@/hooks/useMobile';
 
 import { postLibraries } from '@/services/apis/libraries/repository';
 import { useExecute } from '@/services/core/useExecute';
@@ -10,60 +12,84 @@ import { track } from '@/analytics/track';
 import { validateLibrary, type LibraryFormValues } from './validator';
 
 import type { RegisterLibraryDialogProps } from './RegisterLibraryDialog.types';
+import styles from './RegisterLibraryDialog.module.css';
 
 export const RegisterLibraryDialog = ({
   onLibraryRegistered,
   onClose,
 }: RegisterLibraryDialogProps) => {
-  const { values, errors, onChange, isValid, valids } = useFormValues<LibraryFormValues>({
+  const mobile = useMobile();
+  const { values, errors, onChange, onBlur, blur, isValid } = useFormValues<LibraryFormValues>({
     initialValues: { name: '' },
     validate: validateLibrary,
   });
 
-  const { mutate: postLibrariesMutate } = useExecute({
+  const { status, mutate: postLibrariesMutate } = useExecute({
     executeFn: postLibraries,
+    onSuccess: async () => {
+      track('library_register');
+      await onLibraryRegistered();
+      onClose();
+    },
   });
 
-  const handleSubmit = async () => {
-    await postLibrariesMutate({
-      name: values.name,
-    });
+  const submitting = status.status === 'loading' || status.status === 'success';
+  const showError = !isValid && (blur.name || values.name.length > 0);
 
-    track('library_register');
-
-    await onLibraryRegistered();
-    onClose();
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!isValid || submitting) return;
+    void postLibrariesMutate({ name: values.name });
   };
 
   return (
-    <Dialog onClose={onClose} aria-label="새 책장 만들기">
+    <Dialog
+      onClose={onClose}
+      dialogKey="create-shelf"
+      dismissible={submitting}
+      aria-label="새 책장 만들기"
+    >
       <Dialog.Container>
-        <Dialog.Header>새 책장 만들기</Dialog.Header>
-        <Dialog.Body>
-          <FieldGroup>
+        <form onSubmit={handleSubmit} className={styles.form}>
+          <Dialog.Header>새 책장 만들기</Dialog.Header>
+          <Dialog.Body>
             <Field>
-              <Field.Label>책장 이름</Field.Label>
+              {!mobile && (
+                <Field.Label as="label" htmlFor="name">
+                  책장 이름
+                </Field.Label>
+              )}
               <Field.Content>
                 <Input
                   id="name"
-                  placeholder="예: 다시 펼치고 싶은 책"
+                  aria-label="책장 이름"
+                  aria-invalid={showError}
+                  aria-describedby={showError ? 'library-name-error' : undefined}
+                  placeholder={mobile ? '책장 이름 (1-10자)' : '예: 다시 펼치고 싶은 책'}
                   value={values.name}
                   onChange={onChange}
+                  onBlur={onBlur}
+                  disabled={submitting}
                 />
               </Field.Content>
-              {!valids.name && (
-                <Field.Description>
-                  {errors.name.filter((item) => !item.valid)[0]?.message}
+              {showError && (
+                <Field.Description id="library-name-error">
+                  {errors.name.find(({ valid }) => !valid)?.message}
+                </Field.Description>
+              )}
+              {status.status === 'error' && (
+                <Field.Description role="alert">
+                  책장을 만들지 못했어요. 다시 시도해 주세요.
                 </Field.Description>
               )}
             </Field>
-          </FieldGroup>
-        </Dialog.Body>
-        <Dialog.Footer>
-          <Button block variant="primary" disabled={!isValid} onClick={handleSubmit}>
-            만들기
-          </Button>
-        </Dialog.Footer>
+          </Dialog.Body>
+          <Dialog.Footer>
+            <Button type="submit" block variant="primary" disabled={!isValid || submitting}>
+              만들기
+            </Button>
+          </Dialog.Footer>
+        </form>
       </Dialog.Container>
     </Dialog>
   );

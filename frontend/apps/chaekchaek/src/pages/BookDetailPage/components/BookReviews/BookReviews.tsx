@@ -1,3 +1,4 @@
+import { useDialogForward } from '@/hooks/useDialogForward';
 import { useState } from 'react';
 
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
@@ -13,6 +14,9 @@ import type { BookReviewsProps, SortType } from './BookReviews.types';
 import { WriteReviewDialog } from '../../dialog/WriteReviewDialog';
 
 export const BookReviews = ({
+  isMobile,
+  isBookLoaded,
+  isEmpty,
   bookId,
   isbn,
   sort,
@@ -27,6 +31,7 @@ export const BookReviews = ({
   const { user, guest } = useAuthContext();
 
   const [dialog, setDialog] = useState<'WriteReviewDialog' | null>(null);
+  useDialogForward('write-review', () => setDialog('WriteReviewDialog'));
   const handleOpenDialog = (dialog: 'WriteReviewDialog') => {
     setDialog(dialog);
 
@@ -45,9 +50,9 @@ export const BookReviews = ({
     switch (dialog) {
       case 'WriteReviewDialog':
         return (
-          bookId && (
+          isBookLoaded && (
             <WriteReviewDialog
-              bookId={bookId}
+              {...(bookId && { bookId })}
               isbn={isbn}
               myRating={myRating}
               onReviewWritten={onReviewsRefresh}
@@ -80,34 +85,48 @@ export const BookReviews = ({
           </select>
         }
       >
-        이 책에 남긴 감상 {count}
+        {isMobile ? (
+          <h2 className={styles.heading}>
+            감상 <span>{count}</span>
+          </h2>
+        ) : (
+          <>이 책에 남긴 감상 {count}</>
+        )}
       </Title>
       <Choice
         distribution="content"
-        sx={{ mt: 4, mb: 4 }}
+        className={styles.feed}
+        sx={isMobile ? {} : { mt: 4, mb: 4 }}
         value={feed}
         options={[
-          { value: 'ALL', text: '전체 감상' },
+          { value: 'ALL', text: isMobile ? '전체' : '전체 감상' },
           { value: 'MINE', text: '내 감상' },
         ]}
         onChange={onFeedChange}
       />
 
-      <Button
-        variant="primary"
-        block
-        align="left"
-        sx={{ mb: 4 }}
-        leading="✎"
-        onClick={() => {
-          handleOpenDialog('WriteReviewDialog');
-        }}
-      >
-        감상 남기기{' '}
-        <Text color="accent" sx={{ ml: 2 }}>
-          ↗
-        </Text>
-      </Button>
+      <div className={styles.writeBar}>
+        <Button
+          variant="primary"
+          block
+          align={isMobile ? 'center' : 'left'}
+          sx={isMobile ? {} : { mb: 4 }}
+          leading={isMobile ? undefined : '✎'}
+          disabled={!isBookLoaded}
+          onClick={() => handleOpenDialog('WriteReviewDialog')}
+        >
+          {isMobile ? '이 순간의 감상 남기기' : '감상 남기기'}
+          <Text color="accent" sx={{ ml: 2 }}>
+            ↗
+          </Text>
+        </Button>
+      </div>
+
+      {isMobile && isEmpty && (
+        <p className={styles.empty}>
+          {feed === 'MINE' ? '아직 내가 남긴 감상이 없어요.' : '아직 이 책에 남긴 감상이 없어요.'}
+        </p>
+      )}
 
       {reviews?.map((review) => {
         return (
