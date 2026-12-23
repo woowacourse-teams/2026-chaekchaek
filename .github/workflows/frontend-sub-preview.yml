@@ -43,7 +43,7 @@ jobs:
           : "${VERCEL_ORG_ID:?Missing VERCEL_ORG_ID}"
           : "${VERCEL_PROJECT_ID:?Missing VERCEL_PROJECT_ID}"
           : "${VERCEL_TOKEN:?Missing VERCEL_TOKEN}"
-          vercel deploy --environment=preview --non-interactive \
+          vercel deploy --target=preview --non-interactive \
             --meta "sourceSha=$GITHUB_SHA" --meta "sourceBranch=$GITHUB_REF_NAME" \
             > "$RUNNER_TEMP/deployment.json"
           url=$(jq -er '
