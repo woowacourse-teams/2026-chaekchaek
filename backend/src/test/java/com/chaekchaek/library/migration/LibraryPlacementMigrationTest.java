@@ -184,6 +184,7 @@ class LibraryPlacementMigrationTest {
     }
 
     private void fixture(boolean legacy) throws SQLException {
+        execute("CREATE TABLE actor (actor_id BIGINT PRIMARY KEY)");
         execute("CREATE TABLE member (member_id BIGINT PRIMARY KEY)");
         execute("CREATE TABLE book (id BIGINT PRIMARY KEY)");
         execute("INSERT INTO member VALUES (1),(2),(3)");

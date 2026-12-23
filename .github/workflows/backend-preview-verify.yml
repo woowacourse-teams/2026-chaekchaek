@@ -31,7 +31,33 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Check out unmodified backend for comparison
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f19a06d29176d3c3e541a3c1ec077f2e8ffe4098
+          path: baseline
+          persist-credentials: false
+      - name: Identify missing V9 prerequisite on be
+        env:
+          MYSQL_MIGRATION_TEST_PORT: '13306'
+        working-directory: baseline/backend
+        run: |
+          chmod +x ./gradlew
+          if ./gradlew clean test --tests 'com.chaekchaek.library.migration.*'; then
+            echo "Baseline passed"
+          else
+            python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          results = [ET.parse(p).getroot() for p in Path("build/test-results/test").glob("TEST-*.xml")]
+          failures = [f.text or "" for s in results for f in s.iter('failure')]
+          missing = [x for x in failures if "Failed to open the referenced table 'actor'" in x and "V9__create_pmf_survey_tables.sql" in x]
+          print("baseline failures",len(failures),"V9 missing actor",len(missing))
+          assert len(missing) == len(failures) == 14
+          PY
+          fi
       - name: Run all tests including migrations
+        if: ${{ !cancelled() }}
         env:
           MYSQL_MIGRATION_TEST_PORT: '13306'
         working-directory: backend

@@ -34,6 +34,7 @@ class LibraryShelfBackfillTest {
                 var statement = connection.createStatement()) {
             statement.execute("CREATE DATABASE `" + database + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
         }
+        execute("CREATE TABLE actor (actor_id BIGINT PRIMARY KEY)");
         execute("CREATE TABLE member (member_id BIGINT PRIMARY KEY, nickname VARCHAR(104), account_status VARCHAR(20) NOT NULL)");
         execute("CREATE TABLE book (id BIGINT PRIMARY KEY)");
         execute("CREATE TABLE library (id BIGINT PRIMARY KEY AUTO_INCREMENT, member_id BIGINT NOT NULL, "
