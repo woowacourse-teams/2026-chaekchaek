@@ -108,6 +108,7 @@ export const BookDetailPage = () => {
 
   const {
     status: { data: reviewsDataAll },
+    refetch: refetchGetBooksBookIdReviewsLoadData,
     fetchNextPage,
   } = useInfiniteLoadData({
     queryFn: getBooksBookIdReviewsLoadData,
@@ -230,7 +231,7 @@ export const BookDetailPage = () => {
                 onFeedChange={(feed) => {
                   handleChangeReviewRequestParams({ name: 'feed', value: feed });
                 }}
-                onReviewsRefresh={refetchGetBooksIsbnLoadData}
+                onReviewsRefresh={refetchGetBooksBookIdReviewsLoadData}
               />
             </Split.Content>
           </Split>
