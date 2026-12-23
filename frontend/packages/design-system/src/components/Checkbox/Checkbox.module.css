@@ -122,3 +122,9 @@
   flex: 1 1 auto;
   font: inherit;
 }
+
+.size-large:not(.is-boxed) {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+}

@@ -1,17 +1,8 @@
 import { useState } from 'react';
-import { generatePath, Link } from 'react-router-dom';
 
-import {
-  Avatar,
-  Button,
-  DropdownMenu,
-  Icon,
-  IconButton,
-  Shell,
-  Surface,
-} from '@chaekchaek/design-system';
+import { Button, DropdownMenu, Icon, IconButton, Shell, Surface } from '@chaekchaek/design-system';
 
-import { ROUTES } from '@/constants/routes';
+import { AuthorAvatar } from '@/shared/AuthorAvatar';
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
 
 import { useExecute } from '@/services/core/useExecute';
@@ -115,19 +106,7 @@ export const BookReply = (props: BookReplyProps) => {
     <Surface key={reply.replyId}>
       <Shell>
         <Shell.Leading>
-          <Avatar
-            img={reply.author.profileImageUrl}
-            size="small"
-            as={reply.author.memberId ? Link : 'div'}
-            {...(reply.author.memberId && {
-              to: generatePath(ROUTES.LEGACY_MEMBER_LIBRARY, {
-                memberId: reply.author.memberId.toString(),
-              }),
-            })}
-            onClick={() => {
-              onClickAvatar(reply.author.profileStatus !== 'AVAILABLE');
-            }}
-          />
+          <AuthorAvatar author={reply.author} size="small" onActivate={onClickAvatar} />
         </Shell.Leading>
         <Shell.Content
           onClick={onShowSpoiler}

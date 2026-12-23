@@ -59,3 +59,16 @@
   width: 18px;
   height: 18px;
 }
+
+button.ui-Avatar {
+  border: 0;
+  padding: 0;
+  background-color: transparent;
+}
+
+@media (pointer: coarse) {
+  :is(button, a).ui-Avatar {
+    width: 32px;
+    height: 32px;
+  }
+}

@@ -1,8 +1,7 @@
 import { useCallback, useState } from 'react';
-import { generatePath, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 import {
-  Avatar,
   Entry,
   Shell,
   ImgBox,
@@ -17,6 +16,7 @@ import { useLoadData } from '@/services/core/useLoadData';
 import { getHomeLatestReviews } from '@/services/apis/homeLatestReviews/repository';
 
 import { ROUTES } from '@/constants/routes';
+import { AuthorAvatar } from '@/shared/AuthorAvatar';
 
 import { track } from '@/analytics/track';
 
@@ -39,8 +39,8 @@ export const LatestReviews = () => {
     });
   };
 
-  const handleClickAvatar = (isProfileAvailable: boolean) => {
-    if (isProfileAvailable) {
+  const handleClickAvatar = (unavailable: boolean) => {
+    if (unavailable) {
       handleOpenDialog('AlertDialog');
       return;
     }
@@ -123,19 +123,10 @@ export const LatestReviews = () => {
                           }
                           content={
                             <>
-                              <Avatar
+                              <AuthorAvatar
+                                author={review.author}
                                 size="small"
-                                aria-label={review.author.displayName + ' 서재'}
-                                img={review.author.profileImageUrl}
-                                as={review.author?.memberId ? Link : 'div'}
-                                {...(review.author?.memberId && {
-                                  to: generatePath(ROUTES.LEGACY_MEMBER_LIBRARY, {
-                                    memberId: review.author.memberId.toString(),
-                                  }),
-                                })}
-                                onClick={() =>
-                                  handleClickAvatar(review.author.profileStatus === 'AVAILABLE')
-                                }
+                                onActivate={handleClickAvatar}
                               />
                               {review.author.displayName ?? review.author.anonymous}
                               {' · '}

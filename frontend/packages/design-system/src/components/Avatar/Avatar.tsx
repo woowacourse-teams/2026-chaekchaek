@@ -30,7 +30,7 @@ export const Avatar = <T extends ElementType>(props: Props<T>) => {
 
   return (
     <View as={as} className={classname} style={customStyles} {...restProps}>
-      {img ? <img src={img} /> : initial ? <span className={styles.initial}>{initial}</span> : null}
+      {img ? <img src={img} alt="" /> : initial ? <span className={styles.initial}>{initial}</span> : null}
     </View>
   );
 };

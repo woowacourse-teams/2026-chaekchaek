@@ -1,4 +1,4 @@
-// Node 24, playwright-core, Chrome. Test the built app entirely with intercepted requests.
+// Node 24, playwright-core, Chrome or Playwright WebKit. Test the built app entirely with intercepted requests.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +12,7 @@ import { feedReviewsPage1 } from '../src/pages/BookFeedPage/BookFeedPage.fixture
 
 import { librariesBeforeBookRegistrationResponse } from '../src/shared/RegisterBookToLibrary/RegisterBookToLibraryDialog.fixtures.ts';
 
-const { chromium } = createRequire(import.meta.url)('playwright-core');
+const { chromium, webkit } = createRequire(import.meta.url)('playwright-core');
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
 const origin = 'https://chaekchaek.test';
 const books = Array.from({ length: 10 }, (_, i) => ({
@@ -37,10 +37,12 @@ const fixtures = {
   ['/api/v2/books/by-isbn/' + book.isbn13]: book,
   ['/api/v1/books/' + book.bookId + '/reviews']: emptyBookReviewsResponse,
 };
-const browser = await chromium.launch({ channel: 'chrome' });
+const useWebKit = process.argv.includes('--webkit');
+const browser = useWebKit ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
+console.log('Engine', useWebKit ? 'WebKit' : 'Chrome', browser.version());
 let failed = false;
 try {
-  for (const width of [390, 320, 768, 1163, 1440]) {
+  for (const width of useWebKit ? [390, 320, 768] : [390, 320, 768, 1163, 1440]) {
     const mobile = width < 768;
     const page = await browser.newPage({
       viewport: { width, height: 844 },
@@ -48,7 +50,7 @@ try {
       hasTouch: mobile,
     });
     const errors = [];
-    page.setDefaultTimeout(4500);
+    page.setDefaultTimeout(6000);
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
@@ -141,8 +143,23 @@ try {
       await activate(page.getByRole('link', { name: '피드', exact: true }));
       await page.getByText(feedReviewsPage1.reviews[0].content, { exact: true }).first().waitFor();
       await check('feed');
+      await activate(page.getByRole('link', { name: '내 서재', exact: true }));
+      await page.getByRole('link', { name: '다시 읽고 싶은 책' }).waitFor();
+      await check('libraries');
+      await activate(page.getByRole('button', { name: '책장 추가' }));
+      const create = page.getByRole('dialog', { name: '새 책장 만들기' });
+      await create.getByRole('textbox').fill('읽을 책');
+      const save = create.getByRole('button', { name: '만들기' });
+      await save.scrollIntoViewIfNeeded();
+      const box = await save.boundingBox();
+      assert.ok(
+        box && box.x >= 0 && box.x + box.width <= width && box.y + box.height <= 844,
+        JSON.stringify(box),
+      );
+      await activate(create.getByRole('button', { name: '대화상자 닫기' }));
+      await create.waitFor({ state: 'detached' });
       assert.deepEqual(errors, []);
-      console.log('PASS', width);
+      console.log('PASS', useWebKit ? 'WebKit' : 'Chrome', width);
     } catch (error) {
       console.error(
         width,

@@ -22,14 +22,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 16
       - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
         with:
           node-version-file: frontend/.node-version
           package-manager-cache: false
       - run: npm ci --no-fund --no-audit
       - run: npm run build -w @chaekchaek/web
-      - run: |
+      - name: Chrome mobile and desktop
+        run: |
           npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/browser" playwright-core@1.57.0
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node apps/chaekchaek/scripts/check-mobile.mjs
+      - name: WebKit mobile
+        if: always()
+        run: |
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright-core" install --with-deps webkit
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node apps/chaekchaek/scripts/check-mobile.mjs --webkit
+      - name: Compare TypeScript diagnostics to sub
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/base"
+          git archive 4aa4363e63d63477abed88ffac6823441a6044d2:frontend | tar -x -C "$RUNNER_TEMP/base"
+          (cd "$RUNNER_TEMP/base" && npm ci --no-fund --no-audit)
+          for stage in base current; do
+            dir="$PWD"
+            if [ "$stage" = base ]; then dir="$RUNNER_TEMP/base"; fi
+            (cd "$dir/apps/chaekchaek" && ../../node_modules/.bin/tsc --noEmit --pretty false) > "$RUNNER_TEMP/$stage.log" || test "$?" = 2
+            sed -nE '/error TS/s/\([0-9]+,[0-9]+\)//p' "$RUNNER_TEMP/$stage.log" | sort > "$RUNNER_TEMP/$stage.errors"
+            wc -l "$RUNNER_TEMP/$stage.errors"
+          done
+          comm -13 "$RUNNER_TEMP/base.errors" "$RUNNER_TEMP/current.errors" | tee "$RUNNER_TEMP/added.errors"
+          test ! -s "$RUNNER_TEMP/added.errors"
       - if: always()
         run: npm run test -w @chaekchaek/web -- --typecheck.enabled=false --maxWorkers=2

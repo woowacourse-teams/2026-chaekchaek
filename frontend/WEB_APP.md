@@ -19,3 +19,18 @@ HTTPS에서 /manifest.webmanifest와 /icons/chaekchaek-{180,192,512}.png를 정�
 - 320, 390, 768, 1163, 1440px에서 검색과 상세 버튼이 보이고 페이지 전체에 가로 스크롤이 생기지 않는지 확인한다. 가로 회전과 키보드 표시 중에도 팝업의 완료 버튼에 접근할 수 있어야 한다.
 - iOS 홈 화면과 Android 설치 앱에서 아이콘, /intro 시작, 로그인 후 복귀를 확인한다. 배포 호스트와 OAuth 콜백 호스트를 일치시킨다.
 - WKWebView와 Android WebView에서 외부 브라우저 열기, 뒤로 가기, 쿠키 유지, 첨부 이미지 다운로드를 각각 확인한다. 네이티브 호스트 구현과 기기 검증은 이 웹 변경에 포함되지 않는다.
+
+## 모바일 브라우저 회귀 검사
+
+Node 24, Chrome, playwright-core 1.57.0을 사용한다. frontend에서 실행한다.
+테스트는 외부 요청을 가로채고 예제 데이터와 빌드한 정적 파일을 사용한다. WebKit 실행은 기기 Safari 검증과 별도로 다룬다.
+
+~~~sh
+npm ci
+APP_ENV=local APP_API_URL=https://chaekchaek.test APP_URL=https://chaekchaek.test npm run build -w @chaekchaek/web
+browser_dir=$(mktemp -d)
+npm install --prefix "$browser_dir" --ignore-scripts playwright-core@1.57.0
+NODE_PATH="$browser_dir/node_modules" node apps/chaekchaek/scripts/check-mobile.mjs
+"$browser_dir/node_modules/.bin/playwright-core" install webkit
+NODE_PATH="$browser_dir/node_modules" node apps/chaekchaek/scripts/check-mobile.mjs --webkit
+~~~

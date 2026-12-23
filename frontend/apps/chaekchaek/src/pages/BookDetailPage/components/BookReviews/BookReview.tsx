@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { generatePath, Link } from 'react-router-dom';
 
 import {
-  Avatar,
   Button,
   Dialog,
   DropdownMenu,
@@ -13,7 +11,7 @@ import {
   Shell,
 } from '@chaekchaek/design-system';
 
-import { ROUTES } from '@/constants/routes';
+import { AuthorAvatar } from '@/shared/AuthorAvatar';
 
 import { track } from '@/analytics/track';
 
@@ -169,8 +167,8 @@ export const BookReview = ({
     handleClickCloseWriteReply();
   };
 
-  const handleClickAvatar = (isProfileAvailable: boolean) => {
-    if (isProfileAvailable) {
+  const handleClickAvatar = (unavailable: boolean) => {
+    if (unavailable) {
       handleOpenDialog('AlertDialog');
       return;
     }
@@ -242,18 +240,7 @@ export const BookReview = ({
         <Entry.Header>
           <Shell>
             <Shell.Leading>
-              <Avatar
-                as={review.author?.memberId ? Link : 'div'}
-                {...(review.author?.memberId && {
-                  to: generatePath(ROUTES.LEGACY_MEMBER_LIBRARY, {
-                    memberId: review.author.memberId.toString(),
-                  }),
-                })}
-                onClick={() => {
-                  handleClickAvatar(review.author.profileStatus !== 'AVAILABLE');
-                }}
-                img={review.author.profileImageUrl}
-              />
+              <AuthorAvatar author={review.author} onActivate={handleClickAvatar} />
             </Shell.Leading>
             <Shell.Content
               title={review.author.displayName}
