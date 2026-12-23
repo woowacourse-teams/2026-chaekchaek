@@ -1,0 +1,53 @@
+name: Verify Preview OAuth backend
+on:
+  push:
+    branches: [feature/preview-google-login]
+    paths: ['backend/**', '.github/workflows/backend-cd.yml']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: liberica
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run the full suite and package the tested application
+        working-directory: backend
+        run: |
+          chmod +x ./gradlew
+          ./gradlew clean test bootJar
+          sha256sum build/libs/*.jar
+      - name: Report test counts
+        if: always()
+        working-directory: backend
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          results = [ET.parse(p).getroot() for p in Path("build/test-results/test").glob("TEST-*.xml")]
+          for key in ("tests", "skipped", "failures", "errors"):
+              print(key, sum(int(s.get(key, "0")) for s in results))
+          PY
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Build tested ARM64 image without deploying
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/${{ github.repository }}/chaekchaek-backend:preview-${{ github.sha }}
