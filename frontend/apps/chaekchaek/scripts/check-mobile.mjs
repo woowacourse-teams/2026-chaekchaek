@@ -143,6 +143,12 @@ try {
       await activate(page.getByRole('link', { name: '피드', exact: true }));
       await page.getByText(feedReviewsPage1.reviews[0].content, { exact: true }).first().waitFor();
       await check('feed');
+      const footer = page.locator('.ui-Entry-Footer').first();
+      const divider = await footer.getByRole('separator').boundingBox();
+      const like = await footer.getByRole('button', { name: /좋아요/ }).boundingBox();
+      const replies = await footer.getByText(/^답글/).boundingBox();
+      assert.ok(divider && divider.height === 1, JSON.stringify(divider));
+      assert.ok(like && replies && Math.abs(like.y - replies.y) < 1, JSON.stringify({ like, replies }));
       await activate(page.getByRole('link', { name: '내 서재', exact: true }));
       await page.getByRole('link', { name: '다시 읽고 싶은 책' }).waitFor();
       await check('libraries');

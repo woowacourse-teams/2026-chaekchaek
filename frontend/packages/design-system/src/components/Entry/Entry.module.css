@@ -109,7 +109,12 @@
 
 @media (max-width: 600px) {
   .spacing-large, .spacing-medium { padding: 16px 0; --entry-line-inset: 0px; }
-  .ui-Entry-Footer { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  .ui-Entry-Footer {
+    display: flex;
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    gap: 0;
+  }
   .ui-Entry-Footer > button, .ui-Entry-Footer > span { padding-inline: 10px; min-height: 44px; }
   .ui-Entry-Extension { margin-left: 12px; }
 }
