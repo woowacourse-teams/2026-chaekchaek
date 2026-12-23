@@ -6,6 +6,7 @@ afterEach(() => {
 
 it.each([
   ['production', 'sub', 'sub'],
+  ['production', 'preview', 'preview'],
   ['production', 'dev', 'dev'],
   ['production', '', 'prod'],
   ['development', '', 'dev'],

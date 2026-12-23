@@ -16,6 +16,8 @@ jobs:
     if: github.event.deleted == false && github.repository == 'woowacourse-teams/2026-chaekchaek'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PREVIEW_DOMAIN: chaekchaek-sub-preview.vercel.app
     environment:
       name: sub
       deployment: false
@@ -43,15 +45,18 @@ jobs:
           : "${VERCEL_ORG_ID:?Missing VERCEL_ORG_ID}"
           : "${VERCEL_PROJECT_ID:?Missing VERCEL_PROJECT_ID}"
           : "${VERCEL_TOKEN:?Missing VERCEL_TOKEN}"
+          preview_url="https://$PREVIEW_DOMAIN"
           vercel deploy --target=preview --non-interactive \
+            --build-env "APP_URL=$preview_url" --build-env APP_OAUTH_CLIENT=preview \
             --meta "sourceSha=$GITHUB_SHA" --meta "sourceBranch=$GITHUB_REF_NAME" \
             > "$RUNNER_TEMP/deployment.json"
           url=$(jq -er '
             select(.status == "ok") | .deployment | select((.target // "preview") == "preview") | .url
           ' "$RUNNER_TEMP/deployment.json")
           [[ "$url" =~ ^https://[a-z0-9-]+\.vercel\.app$ ]] || exit 1
-          echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
-          echo "[Open Preview]($url)" >> "$GITHUB_STEP_SUMMARY"
+          vercel alias set "$url" "$PREVIEW_DOMAIN" --scope rudevicos-projects --non-interactive
+          echo "PREVIEW_URL=$preview_url" >> "$GITHUB_ENV"
+          echo "[Open Preview]($preview_url)" >> "$GITHUB_STEP_SUMMARY"
       - name: Check API access from Preview
         continue-on-error: true
         run: |
