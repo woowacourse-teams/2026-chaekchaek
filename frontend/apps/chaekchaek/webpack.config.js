@@ -26,16 +26,6 @@ for (const file of envFiles) {
 export default (_, argv) => {
   const isDevelopment = argv.mode === 'development';
 
-  const env = Object.entries(process.env)
-    .filter(([key]) => key.startsWith('APP_'))
-    .reduce(
-      (acc, [key, value]) => ({
-        ...acc,
-        [`process.env.${key}`]: JSON.stringify(value),
-      }),
-      {},
-    );
-
   return {
     entry: path.resolve(__dirname, 'src/main.tsx'),
     output: {
@@ -165,7 +155,17 @@ export default (_, argv) => {
       }),
       new webpack.DefinePlugin({
         __DEV__: JSON.stringify(isDevelopment),
-        ...env,
+      }),
+      new webpack.EnvironmentPlugin({
+        APP_ENV: undefined,
+        APP_URL: '',
+        APP_API_URL: '',
+        APP_NAME: '책췍',
+        APP_GA_ID: '',
+        APP_GTM_ID: '',
+        APP_SENTRY_DSN: '',
+        APP_POSTHOG_KEY: '',
+        APP_POSTHOG_HOST: '',
       }),
       sentryWebpackPlugin({
         org: 'chaeksparow',
