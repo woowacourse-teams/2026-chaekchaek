@@ -1,0 +1,136 @@
+// Node 24, playwright-core, Chrome. Test the built app entirely with intercepted requests.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  bookNotInLibraryResponse as book,
+  emptyBookReviewsResponse,
+} from '../src/pages/BookDetailPage/BookDetailPage.fixtures.ts';
+import { feedReviewsPage1 } from '../src/pages/BookFeedPage/BookFeedPage.fixtures.ts';
+
+const { chromium } = createRequire(import.meta.url)('playwright-core');
+const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
+const origin = 'https://chaekchaek.test';
+const books = Array.from({ length: 10 }, (_, i) => ({
+  ...book,
+  isbn13: String(Number(book.isbn13) + i),
+  bookId: book.bookId + i,
+  title: i ? '추천 도서 ' + i : book.title,
+}));
+const fixtures = {
+  '/api/v1/members/me': {
+    nickname: '테스트',
+    memberId: 1,
+    actorId: 1,
+    actorType: 'MEMBER',
+    accountStatus: 'ACTIVE',
+  },
+  '/api/v1/home/popular-books': { books },
+  '/api/v1/home/latest-reviews': feedReviewsPage1,
+  '/api/v1/feed/reviews': { ...feedReviewsPage1, nextPage: null },
+  '/api/v1/books': { totalCount: 1, nextPage: null, items: [{ ...book, reviewCount: 2 }] },
+  ['/api/v2/books/by-isbn/' + book.isbn13]: book,
+  ['/api/v1/books/' + book.bookId + '/reviews']: emptyBookReviewsResponse,
+};
+const browser = await chromium.launch({ channel: 'chrome' });
+let failed = false;
+try {
+  for (const width of [390, 320, 768, 1163, 1440]) {
+    const mobile = width < 768;
+    const page = await browser.newPage({
+      viewport: { width, height: 844 },
+      isMobile: mobile,
+      hasTouch: mobile,
+    });
+    const errors = [];
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) {
+        if (route.request().resourceType() === 'image')
+          return route.fulfill({ path: resolve(dist, 'icons/chaekchaek-180.png') });
+        return route.abort();
+      }
+      if (url.pathname.startsWith('/api/'))
+        return route.fulfill({ json: fixtures[url.pathname] ?? {} });
+      const file = resolve(dist, '.' + url.pathname);
+      if (file.startsWith(dist + sep) && existsSync(file)) return route.fulfill({ path: file });
+      return route.fulfill({ path: resolve(dist, 'index.html') });
+    });
+    const check = async (step) => {
+      const metrics = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const doc = document.documentElement;
+        const outside = [...document.querySelectorAll('body *')]
+          .filter((el) => el.getBoundingClientRect().right > doc.clientWidth + 1)
+          .slice(0, 4)
+          .map((el) => el.className?.toString().slice(0, 65));
+        return { viewport: doc.clientWidth, content: doc.scrollWidth, outside };
+      });
+      console.log(width, step, JSON.stringify(metrics));
+      if (metrics.viewport !== width || metrics.content > width + 1) failed = true;
+    };
+    const activate = (locator) => (mobile ? locator.tap() : locator.click());
+    try {
+      await page.goto(origin + '/landing');
+      const start = page.locator('a[href="/intro"]').first();
+      await start.waitFor();
+      await check('landing');
+      await activate(start);
+      await page
+        .locator('a[href="/books/' + book.isbn13 + '"]')
+        .first()
+        .waitFor();
+      await check('intro');
+      if (mobile) {
+        const tabs = page.locator('[data-main-nav] a');
+        assert.deepEqual(await tabs.allTextContents(), ['홈', '피드', '발견', '내 서재']);
+        const nav = await page.locator('[data-main-nav]').boundingBox();
+        assert.ok(nav && Math.abs(nav.y + nav.height - 844) < 2, JSON.stringify(nav));
+        await activate(page.getByRole('button', { name: '다음 책' }));
+        await page.getByText('추천 도서 1', { exact: false }).first().waitFor();
+      }
+      await activate(
+        page.getByRole('link', { name: mobile ? '발견' : '책 제목이나 작가 검색', exact: true }),
+      );
+      const input = page.getByRole('textbox', { name: '책 검색' });
+      await input.fill(book.title);
+      await input.press('Enter');
+      const add = page.getByRole('button', { name: '내 서재에 담기', exact: true });
+      await add.waitFor();
+      assert.equal(await add.evaluate((el) => getComputedStyle(el).cursor), 'pointer');
+      await check('search');
+      await activate(page.getByText(book.title, { exact: true }).first());
+      await page.waitForURL('**/books/' + book.isbn13);
+      await add.waitFor();
+      await check('detail');
+      if (mobile) await activate(page.getByRole('button', { name: '이전 화면' }));
+      else await page.goBack();
+      await add.waitFor();
+      assert.equal(await input.inputValue(), book.title);
+      assert.equal(new URL(page.url()).searchParams.get('query'), book.title);
+      await activate(page.getByRole('link', { name: '피드', exact: true }));
+      await page.getByText(feedReviewsPage1.reviews[0].content, { exact: true }).first().waitFor();
+      await check('feed');
+      assert.deepEqual(errors, []);
+      console.log('PASS', width);
+    } catch (error) {
+      console.error(
+        width,
+        page.url(),
+        error.message,
+        errors,
+        (await page.locator('body').innerText()).slice(0, 160),
+      );
+      failed = true;
+    } finally {
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}
+if (failed) process.exitCode = 1;

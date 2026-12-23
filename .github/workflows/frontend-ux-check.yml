@@ -1,0 +1,35 @@
+name: Mobile frontend verification
+on:
+  push:
+    branches: ['feature/sub-web-app-ux']
+    paths: ['frontend/**', '.github/workflows/frontend-ux-check.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      APP_ENV: local
+      APP_API_URL: https://chaekchaek.test
+      APP_URL: https://chaekchaek.test
+      APP_OAUTH_CLIENT: sub
+      SENTRY_TELEMETRY: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version-file: frontend/.node-version
+          package-manager-cache: false
+      - run: npm ci --no-fund --no-audit
+      - run: npm run build -w @chaekchaek/web
+      - run: |
+          npm install --ignore-scripts --no-fund --no-audit --prefix "$RUNNER_TEMP/browser" playwright-core@1.57.0
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node apps/chaekchaek/scripts/check-mobile.mjs
+      - if: always()
+        run: npm run test -w @chaekchaek/web -- --typecheck.enabled=false --maxWorkers=2
