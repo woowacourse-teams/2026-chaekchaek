@@ -1,5 +1,5 @@
 @media (max-width: 1100px) {
-  .result {
+  .result:global(.ui-List-Item) {
     display: grid;
     grid-template-columns: 58px minmax(0, 1fr);
     gap: 10px 14px;

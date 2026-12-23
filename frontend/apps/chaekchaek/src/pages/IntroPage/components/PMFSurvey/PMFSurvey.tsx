@@ -66,6 +66,9 @@ export const PMFSurvey = () => {
     isVisible && (
       <div className={styles[`scene-survey`]}>
         <Surface
+          as="button"
+          type="button"
+          className={styles.trigger}
           variant="primary"
           onClick={() => {
             handleOpenDialog('PMFDialog');
@@ -78,7 +81,7 @@ export const PMFSurvey = () => {
               description="4개의 설문에 답해주세요"
             />
             <Shell.Trailing>
-              <FloatingButton variant="secondary">
+              <FloatingButton as="span" aria-hidden="true" variant="secondary">
                 <Icon.LongArrowUpRightIcon />
               </FloatingButton>
             </Shell.Trailing>

@@ -10,6 +10,8 @@ import {
 } from '../src/pages/BookDetailPage/BookDetailPage.fixtures.ts';
 import { feedReviewsPage1 } from '../src/pages/BookFeedPage/BookFeedPage.fixtures.ts';
 
+import { librariesBeforeBookRegistrationResponse } from '../src/shared/RegisterBookToLibrary/RegisterBookToLibraryDialog.fixtures.ts';
+
 const { chromium } = createRequire(import.meta.url)('playwright-core');
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), '../dist');
 const origin = 'https://chaekchaek.test';
@@ -27,6 +29,7 @@ const fixtures = {
     actorType: 'MEMBER',
     accountStatus: 'ACTIVE',
   },
+  '/api/v2/libraries': librariesBeforeBookRegistrationResponse,
   '/api/v1/home/popular-books': { books },
   '/api/v1/home/latest-reviews': feedReviewsPage1,
   '/api/v1/feed/reviews': { ...feedReviewsPage1, nextPage: null },
@@ -45,7 +48,7 @@ try {
       hasTouch: mobile,
     });
     const errors = [];
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(4500);
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
@@ -107,6 +110,29 @@ try {
       await page.waitForURL('**/books/' + book.isbn13);
       await add.waitFor();
       await check('detail');
+      await activate(add);
+      const dialog = page.getByRole('dialog', { name: '책장 선택하기' });
+      await dialog.getByText('다시 읽고 싶은 책').waitFor();
+      const submit = dialog.getByRole('button', { name: '이 책장에 담기', exact: true });
+      assert.ok(await submit.isDisabled());
+      await activate(dialog.locator('label').filter({ has: page.getByRole('checkbox') }));
+      assert.ok(await submit.isEnabled());
+      const bounds = await submit.boundingBox();
+      assert.ok(
+        bounds &&
+          bounds.x >= 0 &&
+          bounds.x + bounds.width <= width &&
+          bounds.y + bounds.height <= 844,
+        JSON.stringify(bounds),
+      );
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      assert.ok(
+        await add.evaluate(
+          (el) => document.activeElement === el || document.activeElement === document.body,
+        ),
+      );
+
       if (mobile) await activate(page.getByRole('button', { name: '이전 화면' }));
       else await page.goBack();
       await add.waitFor();

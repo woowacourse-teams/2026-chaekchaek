@@ -1,3 +1,9 @@
 .scene-survey {
   padding: 32px;
 }
+
+.trigger {
+  width: 100%;
+  border: 0;
+  text-align: left;
+}
