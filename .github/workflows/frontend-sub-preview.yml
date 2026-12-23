@@ -1,0 +1,70 @@
+name: Deploy mobile web to Vercel Preview
+
+on:
+  push:
+    branches: ['feature/sub-web-app-ux']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-sub-web-ux-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.event.deleted == false && github.repository == 'woowacourse-teams/2026-chaekchaek'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: sub
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: frontend/.node-version
+          package-manager-cache: false
+      - name: Install Vercel CLI
+        run: npm install --global vercel@62.1.0
+      - name: Export the committed frontend
+        run: |
+          mkdir "$RUNNER_TEMP/preview"
+          git archive "$GITHUB_SHA:frontend" | tar -x -C "$RUNNER_TEMP/preview"
+      - name: Deploy chaekchaek-sub to Preview
+        working-directory: ${{ runner.temp }}/preview
+        env:
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          : "${VERCEL_ORG_ID:?Missing VERCEL_ORG_ID}"
+          : "${VERCEL_PROJECT_ID:?Missing VERCEL_PROJECT_ID}"
+          : "${VERCEL_TOKEN:?Missing VERCEL_TOKEN}"
+          vercel deploy --environment=preview --non-interactive \
+            --meta "sourceSha=$GITHUB_SHA" --meta "sourceBranch=$GITHUB_REF_NAME" \
+            > "$RUNNER_TEMP/deployment.json"
+          url=$(jq -er '
+            select(.status == "ok") | .deployment | select((.target // "preview") == "preview") | .url
+          ' "$RUNNER_TEMP/deployment.json")
+          [[ "$url" =~ ^https://[a-z0-9-]+\.vercel\.app$ ]] || exit 1
+          echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
+          echo "[Open Preview]($url)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check API access from Preview
+        continue-on-error: true
+        run: |
+          api=https://api.chaekchaek.com/api/v1
+          check_cors() {
+            curl -sS --max-time 15 -X OPTIONS "$api/feed/reviews" \
+              -H "Origin: $1" -H 'Access-Control-Request-Method: GET' \
+              -H 'Access-Control-Request-Headers: content-type,x-guest-token' \
+              -o /dev/null -w '%{http_code} %header{access-control-allow-origin} %header{access-control-allow-credentials}'
+          }
+          cors=$(check_cors "$PREVIEW_URL")
+          echo "CORS: $cors"
+          if [[ "$cors" != "200 $PREVIEW_URL true" && "$cors" != "204 $PREVIEW_URL true" ]]; then
+            echo "sub CORS: $(check_cors https://chaekchaek-sub.vercel.app)"
+            echo "::warning::The API does not allow credentialed requests from this Preview."
+          fi
