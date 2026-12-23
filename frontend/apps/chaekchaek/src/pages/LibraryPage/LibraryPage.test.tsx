@@ -41,7 +41,7 @@ vi.mock('html2canvas', () => ({ default: vi.fn() }));
 describe('LibraryPage', () => {
   it('책장에 진입하면 등록된 책장 내 책 목록이 표시된다', async () => {
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryResponse.libraryId}`, () => {
         return HttpResponse.json(structuredClone(libraryResponse));
       }),
     );
@@ -65,7 +65,7 @@ describe('LibraryPage', () => {
 
   it('책장에 등록된 모든 책의 책등이 표시된다', async () => {
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${fullLibraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${fullLibraryResponse.libraryId}`, () => {
         return HttpResponse.json(structuredClone(fullLibraryResponse));
       }),
     );
@@ -98,7 +98,7 @@ describe('LibraryPage', () => {
     const currentLibrary = structuredClone(libraryResponse);
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryResponse.libraryId}`, () => {
         return HttpResponse.json(structuredClone(currentLibrary));
       }),
       http.patch(
@@ -162,10 +162,10 @@ describe('LibraryPage', () => {
     const currentLibraries = structuredClone(librariesBeforeRenameResponse);
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(currentLibraries));
       }),
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/:libraryId`, ({ params }) => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/:libraryId`, ({ params }) => {
         const library = currentLibraries.libraries.find(
           (item) => item.libraryId === Number(params.libraryId),
         );
@@ -263,7 +263,7 @@ describe('LibraryPage', () => {
     });
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryResponse.libraryId}`, () => {
         return HttpResponse.json(structuredClone(libraryResponse));
       }),
     );
@@ -325,12 +325,12 @@ describe('LibraryPage', () => {
     let isBookAdded = false;
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryResponse.libraryId}`, () => {
         return HttpResponse.json(
           structuredClone(isBookAdded ? libraryAfterAddResponse : libraryResponse),
         );
       }),
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(myLibraryResponse));
       }),
       http.post(
@@ -401,10 +401,10 @@ describe('LibraryPage', () => {
     let isBookAdded = false;
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(myLibraryResponse));
       }),
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryResponse.libraryId}`, () => {
         return HttpResponse.json(
           structuredClone(isBookAdded ? libraryAfterAddResponse : libraryResponse),
         );
@@ -505,10 +505,10 @@ describe('LibraryPage', () => {
     const user = userEvent.setup();
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${deletableLibraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${deletableLibraryResponse.libraryId}`, () => {
         return HttpResponse.json(structuredClone(deletableLibraryResponse));
       }),
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(librariesAfterDeleteResponse));
       }),
       http.delete(
@@ -551,7 +551,7 @@ describe('LibraryPage', () => {
     let isBookDeleted = false;
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryResponse.libraryId}`, () => {
         return HttpResponse.json(
           structuredClone(isBookDeleted ? libraryAfterBookDeleteResponse : libraryResponse),
         );
@@ -605,7 +605,7 @@ describe('LibraryPage', () => {
     let isBookDeleted = false;
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryResponse.libraryId}`, () => {
         return HttpResponse.json(
           structuredClone(isBookDeleted ? libraryAfterBookDeleteResponse : libraryResponse),
         );
@@ -672,7 +672,7 @@ describe('LibraryPage', () => {
     const user = userEvent.setup();
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryResponse.libraryId}`, () => {
         return HttpResponse.json(structuredClone(libraryResponse));
       }),
     );

@@ -40,7 +40,7 @@ describe('LibrariesPage', () => {
 
   it('내 책장에 진입하면 등록된 책장 목록이 표시된다', async () => {
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(librariesResponse));
       }),
     );
@@ -69,7 +69,7 @@ describe('LibrariesPage', () => {
     let isLibraryCreated = false;
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         if (isLibraryCreated) {
           return HttpResponse.json(structuredClone(librariesAfterCreateResponse));
         }
@@ -111,7 +111,7 @@ describe('LibrariesPage', () => {
     const currentLibraries = structuredClone(librariesResponse);
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(currentLibraries));
       }),
       http.patch(`${ENV.APP_API_URL}/api/v1/libraries/:libraryId`, async ({ params, request }) => {
@@ -178,7 +178,7 @@ describe('LibrariesPage', () => {
   it('특정 책장의 이미지를 저장하면 해당 책장의 책등 이미지가 다운로드된다', async () => {
     const user = userEvent.setup();
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(librariesResponse));
       }),
     );
@@ -248,7 +248,7 @@ describe('LibrariesPage', () => {
     let isLibraryDeleted = false;
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(
           structuredClone(isLibraryDeleted ? librariesAfterDeleteResponse : librariesResponse),
         );
@@ -292,10 +292,10 @@ describe('LibrariesPage', () => {
   it('특정 책장의 책 삭제를 선택하면 해당 책장 페이지로 이동하고 편집 모드로 전환된다', async () => {
     const user = userEvent.setup();
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(librariesResponse));
       }),
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries/${libraryToEditResponse.libraryId}`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries/${libraryToEditResponse.libraryId}`, () => {
         return HttpResponse.json(structuredClone(libraryToEditResponse));
       }),
     );
@@ -351,7 +351,7 @@ describe('LibrariesPage', () => {
     if (!defaultLibrary) throw new Error('기본 책장 Fixture를 찾을 수 없습니다.');
 
     server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () => {
+      http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () => {
         return HttpResponse.json(structuredClone(librariesResponse));
       }),
     );

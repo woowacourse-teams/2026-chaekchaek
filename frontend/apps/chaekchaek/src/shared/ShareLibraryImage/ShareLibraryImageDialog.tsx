@@ -81,9 +81,10 @@ export const ShareLibraryImageDialog = ({
           >
             <Showcase>
               <ScrollArea width="100%" height="auto">
-                {imgs.map((img) => {
+                {imgs.map((img, index) => {
                   return (
                     <ConstrainedImgBox
+                      key={index}
                       {...(img.spine && {
                         img: img.spine,
                       })}

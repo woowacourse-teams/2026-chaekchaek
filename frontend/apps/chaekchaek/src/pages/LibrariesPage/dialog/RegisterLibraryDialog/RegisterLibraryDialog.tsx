@@ -36,7 +36,7 @@ export const RegisterLibraryDialog = ({
   };
 
   return (
-    <Dialog onClose={onClose} role="dialog" aria-label="새 책장 만들기">
+    <Dialog onClose={onClose} aria-label="새 책장 만들기">
       <Dialog.Container>
         <Dialog.Header>새 책장 만들기</Dialog.Header>
         <Dialog.Body>

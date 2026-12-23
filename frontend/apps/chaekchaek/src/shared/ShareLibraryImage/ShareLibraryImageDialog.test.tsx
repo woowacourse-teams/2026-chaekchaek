@@ -33,7 +33,7 @@ describe('ShareLibraryImageDialog', () => {
     expect(screen.getByText(`${defaultLoggedAuthContextValue.user.nickname}의 책장`)).toBeVisible();
 
     // 이미지 저장 버튼을 클릭한다.
-    await user.click(screen.getByRole('button', { name: '이미지 저장', exact: true }));
+    await user.click(screen.getByRole('button', { name: '이미지 저장' }));
 
     // 표시된 책장이 PNG 이미지로 변환되어 사용자 이름과 책장 이름이 담긴 파일로 다운로드되는지 확인한다.
     await waitFor(() => {
@@ -46,8 +46,13 @@ describe('ShareLibraryImageDialog', () => {
     expect(html2canvas).toHaveBeenCalledTimes(1);
     const capturedLibrary = vi.mocked(html2canvas).mock.calls[0][0];
     expect(capturedLibrary).toContainElement(screen.getByText(libraryToShare.libraryName));
-    expect(capturedLibrary).toHaveTextContent(`${defaultLoggedAuthContextValue.user.nickname}의 책장`);
-    expect(capturedLibrary.querySelector('img')).toHaveAttribute('src', libraryToShare.imgs[0].url);
+    expect(capturedLibrary).toHaveTextContent(
+      `${defaultLoggedAuthContextValue.user.nickname}의 책장`,
+    );
+    expect(capturedLibrary.querySelector('img')).toHaveAttribute(
+      'src',
+      libraryToShare.imgs[0]!.spine,
+    );
     expect(toDataURL).toHaveBeenCalledExactlyOnceWith('image/png');
   });
 });

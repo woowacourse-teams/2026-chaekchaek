@@ -25,7 +25,7 @@ it('선택하지 않았던 책장을 선택하고 완료하면 해당 책장에 
   const addBook = vi.fn();
   const removeBook = vi.fn();
   server.use(
-    http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () =>
+    http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () =>
       HttpResponse.json(structuredClone(librariesBeforeBookRegistrationResponse)),
     ),
     http.post(`${ENV.APP_API_URL}/api/v1/libraries/:libraryId`, async ({ params, request }) => {
@@ -73,7 +73,7 @@ it('선택되어 있던 책장을 해제하고 완료하면 해당 책장에서 
   const addBook = vi.fn();
   const removeBook = vi.fn();
   server.use(
-    http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () =>
+    http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () =>
       HttpResponse.json(structuredClone(librariesBeforeBookRemovalResponse)),
     ),
     http.post(`${ENV.APP_API_URL}/api/v1/libraries/:libraryId`, async ({ params, request }) => {
@@ -122,7 +122,7 @@ it('책장 선택을 변경하지 않고 완료하면 기존 상태가 유지된
   const addBook = vi.fn();
   const removeBook = vi.fn();
   server.use(
-    http.get(`${ENV.APP_API_URL}/api/v1/libraries`, () =>
+    http.get(`${ENV.APP_API_URL}/api/v2/libraries`, () =>
       HttpResponse.json(structuredClone(unchangedBookSelectionLibrariesResponse)),
     ),
     http.post(`${ENV.APP_API_URL}/api/v1/libraries/:libraryId`, async ({ params, request }) => {

@@ -1,6 +1,12 @@
 export const libraryToShare = {
   libraryName: '다시 읽고 싶은 책',
-  imgs: [{ title: '데미안', url: 'https://example.com/demian.jpg' }],
+  imgs: [
+    {
+      title: '데미안',
+      spine: 'https://example.com/demian.jpg',
+      cover: 'https://example.com/cover.jpg',
+    },
+  ],
 };
 
 export const libraryImageDataUrl =

@@ -27,6 +27,7 @@ export const Dialog = <T extends ElementType>(props: Props<T>) => {
     dismissible = false,
     sx,
     style,
+    'aria-label': label,
     ...restProps
   } = props;
 
@@ -67,7 +68,8 @@ export const Dialog = <T extends ElementType>(props: Props<T>) => {
       viewport?.removeEventListener('resize', updateViewport);
       viewport?.removeEventListener('scroll', updateViewport);
       element.close?.();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true });
     };
   }, []);
 
@@ -75,20 +77,20 @@ export const Dialog = <T extends ElementType>(props: Props<T>) => {
     <dialog
       ref={dialog}
       className={styles.modal}
-      aria-label={restProps['aria-label'] ?? '대화상자'}
+      aria-label={label ?? '대화상자'}
       onCancel={(event) => {
         event.preventDefault();
         if (!dismissible) onClose();
       }}
     >
-    <View as={as} className={classname} style={customStyles} {...restProps}>
-      <Dim />
-      {children &&
-        cloneElement(children, {
-          onClose,
-          dismissible,
-        })}
-    </View>
+      <View as={as} className={classname} style={customStyles} {...restProps}>
+        <Dim />
+        {children &&
+          cloneElement(children, {
+            onClose,
+            dismissible,
+          })}
+      </View>
     </dialog>
   );
 };
