@@ -88,3 +88,13 @@
   text-align: left;
   margin-left: 0;
 }
+
+.root, .title, .heading { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .root { flex-wrap: wrap; row-gap: 12px; }
+  .level-main .title { flex-basis: 155px; font-size: 18px; line-height: 1.5; }
+  .level-page .title { font-size: 22px; }
+  .root .trailing { flex-wrap: wrap; max-width: 100%; }
+  .orientation-vertical .trailing { margin-top: 14px; align-items: stretch; }
+  .heading { flex-wrap: wrap; }
+}

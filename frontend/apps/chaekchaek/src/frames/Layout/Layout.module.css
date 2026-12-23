@@ -1,15 +1,18 @@
 :root {
-  --layout-width: 1420px; /* 1440px - 20px = 지원하는 최소 viewport - 안전 여백 */
+  --layout-width: min(100%, 1420px);
+  --tab-clearance: 0px;
 }
 
 .frame-Layout {
-  min-width: var(--layout-width);
+  min-width: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) var(--tab-clearance) env(safe-area-inset-left);
 }
 
 .floating {
   position: fixed;
-  right: 24px;
-  bottom: 0;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: var(--tab-clearance);
+  visibility: hidden;
   opacity: 0;
   z-index: 10;
 
@@ -17,6 +20,7 @@
 }
 
 .floating.is-active {
+  visibility: visible;
   opacity: 1;
   transform: translateY(-24px);
 }
@@ -41,4 +45,14 @@
   width: 100%;
   height: 10px;
   background: #10B981;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --tab-clearance: calc(74px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--tab-clearance) + 12px);
+  }
+  .frame-Layout:not(:has(:global(.frame-Header-Nav))) {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }

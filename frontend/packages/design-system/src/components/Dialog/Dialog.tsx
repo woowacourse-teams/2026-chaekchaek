@@ -1,4 +1,4 @@
-import { cloneElement } from 'react';
+import { cloneElement, useLayoutEffect, useRef } from 'react';
 import type { ElementType } from 'react';
 
 import { View } from '#internal/components/View';
@@ -45,7 +45,42 @@ export const Dialog = <T extends ElementType>(props: Props<T>) => {
 
   const customStyles = { ...spacingStyle, ...style };
 
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const previous = document.activeElement;
+    const viewport = window.visualViewport;
+    const updateViewport = () => {
+      if (!viewport) return;
+      element.style.height = viewport.height + 'px';
+      element.style.top = viewport.offsetTop + 'px';
+    };
+
+    if (element.showModal) element.showModal();
+    else element.open = true;
+    updateViewport();
+    viewport?.addEventListener('resize', updateViewport);
+    viewport?.addEventListener('scroll', updateViewport);
+    return () => {
+      viewport?.removeEventListener('resize', updateViewport);
+      viewport?.removeEventListener('scroll', updateViewport);
+      element.close?.();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
+
   return (
+    <dialog
+      ref={dialog}
+      className={styles.modal}
+      aria-label={restProps['aria-label'] ?? '대화상자'}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!dismissible) onClose();
+      }}
+    >
     <View as={as} className={classname} style={customStyles} {...restProps}>
       <Dim />
       {children &&
@@ -54,6 +89,7 @@ export const Dialog = <T extends ElementType>(props: Props<T>) => {
           dismissible,
         })}
     </View>
+    </dialog>
   );
 };
 

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { ElementType } from 'react';
 
 import { View } from '@chaekchaek/design-system';
@@ -26,12 +27,12 @@ export const Logo = <T extends ElementType>(props: LogoProps<T>) => {
 
   return (
     <View as={as} className={classname} {...restProps}>
-      <a href={ROUTES.INTRO}>
+      <Link to={ROUTES.INTRO}>
         <span className={styles.img}>
           <img src={LogoImg} alt="" />
         </span>
         <span className={styles.text}>책췍</span>
-      </a>
+      </Link>
     </View>
   );
 };

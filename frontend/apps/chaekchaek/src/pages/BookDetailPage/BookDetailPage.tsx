@@ -23,6 +23,7 @@ import { LoginDialog } from '@/pages/LoginPage/dialog/LoginDialog';
 
 import { RegisterBookToLibraryDialog } from '@/shared/RegisterBookToLibrary';
 
+import styles from './BookDetailPage.module.css';
 import { BookOverview } from './components/BookOverview';
 import { BookInfo } from './components/BookInfo';
 import { BookReviews } from './components/BookReviews';
@@ -197,20 +198,8 @@ export const BookDetailPage = () => {
       <Header />
       <Main>
         <Container>
-          <Split>
-            <Split.Side>
-              <BookInfo
-                category={data?.category}
-                publishedDate={data?.publishedDate}
-                isbn13={data?.isbn13}
-                authors={data?.authors}
-                translators={data?.translators}
-                isRegisteredInMyLibrary={data?.isRegisteredInMyLibrary}
-                onRegisterBookToLibrary={handleRegisterBookToLibrary}
-                purchaseUrl={data?.purchaseUrl}
-              />
-            </Split.Side>
-            <Split.Content>
+          <Split className={styles.detail}>
+            <Split.Top>
               <BookOverview
                 myRating={data?.myRecord?.myRating}
                 category={data?.category}
@@ -225,7 +214,20 @@ export const BookDetailPage = () => {
                 replyCount={data?.replyCount}
                 coverImageUrl={data?.coverImageUrl}
               />
-
+            </Split.Top>
+            <Split.Side className={styles.info}>
+              <BookInfo
+                category={data?.category}
+                publishedDate={data?.publishedDate}
+                isbn13={data?.isbn13}
+                authors={data?.authors}
+                translators={data?.translators}
+                isRegisteredInMyLibrary={data?.isRegisteredInMyLibrary}
+                onRegisterBookToLibrary={handleRegisterBookToLibrary}
+                purchaseUrl={data?.purchaseUrl}
+              />
+            </Split.Side>
+            <Split.Content>
               {data?.bookQuestion && <BookQuestion {...data?.bookQuestion} />}
 
               <BookReviews

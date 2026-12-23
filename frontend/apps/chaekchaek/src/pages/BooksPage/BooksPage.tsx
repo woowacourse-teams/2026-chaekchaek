@@ -17,6 +17,7 @@ import { Button } from '@chaekchaek/design-system';
 import { Input } from '@chaekchaek/design-system';
 import { Pagination } from '@chaekchaek/design-system';
 
+import styles from './BooksPage.module.css';
 import { track } from '@/analytics/track';
 
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
@@ -231,7 +232,7 @@ export const BooksPage = () => {
                 {!!data?.items.length &&
                   data?.items.map((item) => {
                     return (
-                      <List.Item>
+                      <List.Item className={styles.result} key={item.isbn13}>
                         <List.Item.Leading>
                           <Link
                             to={`/books/${item.isbn13}`}

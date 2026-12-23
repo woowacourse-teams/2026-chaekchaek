@@ -13,6 +13,7 @@ const classnameDefault = 'frame-Layout';
 
 const envIndicators = {
   production: '',
+  test: '',
   development: 'env-development',
   local: 'env-local',
 };

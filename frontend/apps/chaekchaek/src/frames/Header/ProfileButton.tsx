@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/constants/routes';
 import { createClassName } from '@chaekchaek/design-system';
 
 import { getOauthLoginUrl } from '@/auth/oauth';
@@ -24,7 +26,7 @@ export const ProfileButton = ({ className, type = 'button', ...restProps }: Prof
     className,
   });
 
-  const { guest } = useAuthContext();
+  const { guest, isAuthenticated } = useAuthContext();
 
   const { mutate: postAuthOauth2GuestContextMutate } = useExecute({
     executeFn: postAuthOauth2GuestContext,
@@ -47,11 +49,19 @@ export const ProfileButton = ({ className, type = 'button', ...restProps }: Prof
     );
   };
 
+  if (isAuthenticated) {
+    return (
+      <Link to={ROUTES.LIBRARIES} className={classname} aria-label="내 책장으로 이동">
+        <img src={profileIcon} alt="" />
+      </Link>
+    );
+  }
+
   return (
     <button
       type={type}
       className={classname}
-      aria-label="프로필"
+      aria-label="Google 계정으로 로그인"
       onClick={handleClick}
       {...restProps}
     >

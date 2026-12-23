@@ -12,7 +12,7 @@ import type { CloseProps } from './Dialog.types';
 const classnameDefault = 'ui-Dialog-Close';
 
 export const Close = <T extends ElementType>(props: CloseProps<T>) => {
-  const { as = 'div', className, onClose, ...restProps } = props;
+  const { as = 'button', className, onClose, ...restProps } = props;
 
   const modifiers = {};
 
@@ -24,8 +24,8 @@ export const Close = <T extends ElementType>(props: CloseProps<T>) => {
   });
 
   return (
-    <View as={as} className={classname} {...restProps} onClick={onClose}>
-      <img src={DialogCloseIcon} alt="close" />
+    <View as={as} type="button" aria-label="대화상자 닫기" className={classname} {...restProps} onClick={onClose}>
+      <img src={DialogCloseIcon} alt="" />
     </View>
   );
 };

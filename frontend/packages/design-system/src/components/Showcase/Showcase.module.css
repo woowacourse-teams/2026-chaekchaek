@@ -30,3 +30,12 @@
   max-height: 177px;
   object-fit: contain;
 }
+
+@media (max-width: 1200px) {
+  .ui-Showcase {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-bottom: 3px solid var(--chaek-color-border-divider);
+  }
+  .ui-Showcase::after { display: none; }
+}

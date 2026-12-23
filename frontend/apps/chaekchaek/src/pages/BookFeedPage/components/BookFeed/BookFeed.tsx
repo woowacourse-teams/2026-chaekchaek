@@ -136,7 +136,7 @@ export const BookFeed = memo((props: BookFeedProps) => {
     <>
       <Divider />
       <Partition key={review.reviewId}>
-        <Partition.Item style={{ width: '150px' }}>
+        <Partition.Item className={styles.book}>
           <Link to={`/books/${review.isbn13}`} onClick={handleClickBook}>
             <Media
               media={<ImgBox size="large" img={review.bookCoverImageUrl} />}
@@ -146,7 +146,7 @@ export const BookFeed = memo((props: BookFeedProps) => {
           </Link>
         </Partition.Item>
         <Partition.Item>
-          <Entry variant="bare">
+          <Entry className={styles.review}>
             <Entry.Main>
               <Entry.Header>
                 <Shell>

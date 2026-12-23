@@ -1,0 +1,13 @@
+@media (min-width: 901px) {
+  .detail:global(.ui-Split) {
+    display: grid;
+    grid-template-columns: min(350px, 32%) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .detail > :global(.ui-Split-Top), .detail > :global(.ui-Split-Content) {
+    grid-column: 2;
+    border-left: 1px solid #e2ddd5;
+    padding-left: clamp(20px, 3vw, 40px);
+  }
+  .info { grid-area: 1 / 1 / 3 / 2; }
+}

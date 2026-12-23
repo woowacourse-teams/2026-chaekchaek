@@ -1,7 +1,5 @@
 import { FloatingButton, Icon } from '@chaekchaek/design-system';
 
-import styles from './ScrollToTopButton.module.css';
-
 export const ScrollToTopButton = () => {
   const handleClick = () => {
     window.scrollTo({
@@ -11,7 +9,7 @@ export const ScrollToTopButton = () => {
   };
 
   return (
-    <FloatingButton variant="primary" onClick={handleClick}>
+    <FloatingButton aria-label="맨 위로" variant="primary" onClick={handleClick}>
       <Icon.LongArrowUpIcon color="inverse" />
     </FloatingButton>
   );

@@ -54,3 +54,8 @@
   font-size: 0.8125rem; /* 13px */
   font-weight: 700;
 }
+
+@media (max-width: 950px) {
+  .ui-Pagination { flex-wrap: wrap; gap: 4px; }
+  .ui-Pagination-Item { height: 40px; }
+}

@@ -103,4 +103,13 @@
 
 .is-reverse .ui-Entry-Body {
   color: #E2E2E2
-} 
+}
+
+.root, .ui-Entry-Main { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .spacing-large, .spacing-medium { padding: 16px 0; --entry-line-inset: 0px; }
+  .ui-Entry-Footer { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  .ui-Entry-Footer > button, .ui-Entry-Footer > span { padding-inline: 10px; min-height: 44px; }
+  .ui-Entry-Extension { margin-left: 12px; }
+}

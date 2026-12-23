@@ -6,3 +6,12 @@
   border-radius:  3px;
   filter: blur(0.1px);
 }
+
+.book { width: 150px; }
+@media (max-width: 600px) {
+  .book { width: 80px; margin-right: 14px; }
+  .book :global(.ui-ImgBox) { width: 64px; }
+  .book :global(.ui-Media) { padding-block: 16px; }
+  .book :global(.ui-Media) > div { max-width: 100%; overflow-wrap: anywhere; }
+  .review :global(.ui-Entry-Footer) > :global(.ui-Divider) { flex-basis: 100%; }
+}

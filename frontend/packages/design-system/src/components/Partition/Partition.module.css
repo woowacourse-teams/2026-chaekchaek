@@ -29,3 +29,5 @@
 .ui-Partition-Item > * {
   flex: 1;
 }
+
+.ui-Partition-Item > * { min-width: 0; }

@@ -128,3 +128,12 @@
   width: 100%;
   height: auto;
 }
+
+@media (max-width: 900px) {
+  .ui-Overview { padding-bottom: 24px; }
+  .wrap { gap: 16px; }
+  .ui-Overview-Content { gap: 12px; align-items: center; }
+  .ui-Overview-Media .box { width: min(60%, 195px); padding: 12px; }
+  .title { font-size: 26px; line-height: 1.35; }
+  .meta { flex-wrap: wrap; }
+}

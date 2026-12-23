@@ -111,3 +111,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+@media (max-width: 900px) {
+  .column-2 { grid-template-columns: minmax(0, 1fr); }
+  .ui-List-Item { gap: 12px; padding: 16px 0; }
+  .ui-List-Item-Content { overflow-wrap: anywhere; }
+}
