@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import '@/configs/webview';
 import { ENV } from '@/configs/env';
 import { AppProviders } from '@/providers/AppProvider';
 import { enableMocking } from '@/mocks/msw/browser';

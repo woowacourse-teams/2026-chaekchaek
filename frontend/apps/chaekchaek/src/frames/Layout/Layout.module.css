@@ -52,7 +52,7 @@
     --tab-clearance: calc(74px + env(safe-area-inset-bottom));
     scroll-padding-bottom: calc(var(--tab-clearance) + 12px);
   }
-  .frame-Layout:not(:has(:global(.frame-Header-Nav))) {
+  .frame-Layout:not(:has([data-main-nav])) {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }

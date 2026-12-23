@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { isWebView } from '@/configs/webview';
 
 import { Button, DataInfo, Surface, Icon } from '@chaekchaek/design-system';
 
@@ -44,8 +44,16 @@ export const BookInfo = ({
         {!!authors?.length && <DataInfo.Item title="작가" content={authors.join(' · ')} />}
         {!!translators?.length && <DataInfo.Item title="옮김" content={translators.join(' · ')} />}
       </DataInfo>
-      {purchaseUrl && (
-        <Button as={Link} variant="ghost" block sx={{ mt: 4 }} to={purchaseUrl} target="_blank">
+      {purchaseUrl && /^https:\/\//i.test(purchaseUrl) && (
+        <Button
+          as="a"
+          variant="ghost"
+          block
+          sx={{ mt: 4 }}
+          href={purchaseUrl}
+          target={isWebView ? '_self' : '_blank'}
+          rel="noopener noreferrer"
+        >
           <img src={Yes24LogoImg} alt="yes24" />
           에서 보기
         </Button>

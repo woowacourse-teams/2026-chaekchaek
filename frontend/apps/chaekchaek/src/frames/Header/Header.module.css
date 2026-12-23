@@ -197,3 +197,25 @@
   }
   .frame-Header-Nav svg { display: block; }
 }
+
+.brand {
+  display: flex;
+  align-items: center;
+}
+
+.back { display: none; }
+
+@media (max-width: 767px), (display-mode: standalone) {
+  .back {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: -12px;
+    margin-right: 4px;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+  }
+}

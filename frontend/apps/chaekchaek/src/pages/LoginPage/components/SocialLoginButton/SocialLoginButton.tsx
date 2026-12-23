@@ -1,5 +1,7 @@
 import { Button } from '@chaekchaek/design-system';
 
+import { isWebView } from '@/configs/webview';
+import { ROUTES } from '@/constants/routes';
 import { rememberPage } from '@/auth/returnPath';
 import { getOauthLoginUrl } from '@/auth/oauth';
 
@@ -39,6 +41,27 @@ export const SocialLoginButton = ({ provider, reverse }: SocialLoginButtonProps)
       window.location.href = link;
     },
   });
+
+  if (isWebView && provider === 'google') {
+    return (
+      <div className={styles.external}>
+        <p>Google 로그인 후에는 브라우저에서 책췍을 계속 이용해 주세요.</p>
+        <Button
+          as="a"
+          href={ROUTES.LOGIN + '?external=1'}
+          target="_blank"
+          rel="noopener noreferrer"
+          size="large"
+          block
+          className={[styles.root, styles.google, reverse && styles.reverse]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          브라우저에서 계속하기
+        </Button>
+      </div>
+    );
+  }
 
   const handleClick = async () => {
     rememberPage();

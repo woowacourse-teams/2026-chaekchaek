@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "책췍",
+  "short_name": "책췍",
+  "lang": "ko",
+  "description": "읽은 책을 서재에 담고 감상을 나누는 책췍",
+  "start_url": "/intro",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icons/chaekchaek-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icons/chaekchaek-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

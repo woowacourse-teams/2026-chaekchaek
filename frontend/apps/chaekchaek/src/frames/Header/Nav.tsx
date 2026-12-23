@@ -23,7 +23,7 @@ const tabs = [
 ] as const;
 
 export const Nav = () => (
-  <nav className={styles['frame-Header-Nav']} aria-label="주요 메뉴">
+  <nav data-main-nav="" className={styles['frame-Header-Nav']} aria-label="주요 메뉴">
     {tabs.map((tab) => (
       <NavLink
         key={tab.to}
@@ -31,11 +31,20 @@ export const Nav = () => (
         data-mobile-only={tab.to === ROUTES.INTRO || tab.to === ROUTES.BOOK_SEARCH || undefined}
         className={({ isActive }) => (isActive ? styles['is-active'] : undefined)}
         onClick={() => {
-          if ('destination' in tab) track('navigate', { source: 'header', destination: tab.destination });
+          if ('destination' in tab)
+            track('navigate', { source: 'header', destination: tab.destination });
         }}
       >
-        <svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true" fill="none"
-          stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          viewBox="0 0 24 24"
+          width="23"
+          height="23"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d={tab.path} />
         </svg>
         {tab.text}
