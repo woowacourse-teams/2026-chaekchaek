@@ -2,12 +2,13 @@ import { useState } from 'react';
 
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
 
-import { Button, Choice, Field, Input, Select, Text, Title } from '@chaekchaek/design-system';
+import { Button, Choice, Text, Title } from '@chaekchaek/design-system';
 
 import { track } from '@/analytics/track';
 
 import { BookReview } from './BookReview';
-import type { BookReviewsProps } from './BookReviews.types';
+import styles from './BookReview.module.css';
+import type { BookReviewsProps, SortType } from './BookReviews.types';
 
 import { WriteReviewDialog } from '../../dialog/WriteReviewDialog';
 
@@ -67,18 +68,16 @@ export const BookReviews = ({
       <Title
         level="main"
         trailing={
-          <>
-            <Select
-              size="small"
-              value={sort}
-              options={[
-                { value: 'LATEST', text: '최신순' },
-                { value: 'OLDEST', text: '오래된순' },
-                { value: 'POPULAR', text: '인기순' },
-              ]}
-              onChange={onSortChange}
-            />
-          </>
+          <select
+            aria-label="감상 정렬"
+            className={styles.sort}
+            value={sort}
+            onChange={(event) => onSortChange(event.target.value as SortType)}
+          >
+            <option value="LATEST">최신순</option>
+            <option value="OLDEST">오래된순</option>
+            <option value="POPULAR">인기순</option>
+          </select>
         }
       >
         이 책에 남긴 감상 {count}
@@ -110,7 +109,7 @@ export const BookReviews = ({
         </Text>
       </Button>
 
-      {reviews.map((review) => {
+      {reviews?.map((review) => {
         return (
           <BookReview
             key={review.reviewId}

@@ -1,6 +1,9 @@
 import { screen } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { Rating } from '@chaekchaek/design-system';
 import { describe, it, expect } from 'vitest';
 
 import { server } from '@/mocks/msw/server';
@@ -100,4 +103,23 @@ describe('BookDetailPage', () => {
     expect(await screen.findByText(bookInLibraryResponse.title)).toBeVisible();
     expect(await screen.findByRole('button', { name: '담았어요' })).toBeVisible();
   });
+});
+
+it('별점 입력은 키보드로 선택하고 읽기 전용 별점은 탭으로 건너뛴다', async () => {
+  function Ratings() {
+    const [value, setValue] = useState(0);
+    return (
+      <>
+        <Rating value={3} />
+        <Rating value={value} onChange={setValue} />
+      </>
+    );
+  }
+  renderProvider(<Ratings />);
+  const user = userEvent.setup();
+  await user.tab();
+  expect(screen.getByRole('radio', { name: '1점' })).toHaveFocus();
+  await user.keyboard(' {ArrowRight}');
+  expect(screen.getByRole('radio', { name: '2점' })).toBeChecked();
+  expect(screen.getAllByRole('radio')).toHaveLength(5);
 });

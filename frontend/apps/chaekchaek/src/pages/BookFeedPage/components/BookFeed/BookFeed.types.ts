@@ -23,5 +23,6 @@ export type BookFeedReview = {
 
 export type BookFeedProps = {
   review: BookFeedReview;
+  onOpen?: (link: HTMLAnchorElement) => void;
   onFeedRefresh?: () => void;
 };

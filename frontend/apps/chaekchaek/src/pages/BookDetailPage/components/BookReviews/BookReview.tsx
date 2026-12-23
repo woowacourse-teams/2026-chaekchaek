@@ -9,11 +9,8 @@ import {
   Entry,
   Icon,
   IconButton,
-  InfoMessage,
   Note,
   Shell,
-  Surface,
-  Text,
 } from '@chaekchaek/design-system';
 
 import { ROUTES } from '@/constants/routes';
@@ -278,7 +275,7 @@ export const BookReview = ({
                       },
                     },
                     {
-                      text: '식제',
+                      text: '삭제',
                       onClick: () => {
                         handleClickDeleteReview(review.reviewId);
                       },
@@ -289,23 +286,18 @@ export const BookReview = ({
             )}
           </Shell>
         </Entry.Header>
-        <Entry.Body
-          className={!showSpoilerVisible && review.isSpoiler && styles.clickable}
-          onClick={handleClickShowSpoiler}
-        >
+        <Entry.Body>
           {showSpoilerVisible ? (
             <>
               {review.content}
               {review.quote && <Note>{review.quote}</Note>}
             </>
           ) : (
-            <Surface variant="filled">
-              <InfoMessage
-                visual={<Icon.EyeOffIcon />}
-                title="스포일러가 포함된 감상이에요"
-                content={<Text underline>감상과 인용 보기</Text>}
-              />
-            </Surface>
+            <button type="button" className={styles.clickable} onClick={handleClickShowSpoiler}>
+              <Icon.EyeOffIcon />
+              <span>스포일러가 포함된 감상이에요</span>
+              <span>감상과 인용 보기</span>
+            </button>
           )}
         </Entry.Body>
         <Entry.Footer>

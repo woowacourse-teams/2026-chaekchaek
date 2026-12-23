@@ -10,6 +10,7 @@ export type Option = {
 };
 
 export type OwnProps = {
+  disabled?: boolean;
   distribution?: 'equal' | 'content';
   options: Option[];
   value?: any;

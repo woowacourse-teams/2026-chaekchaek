@@ -10,6 +10,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 0;
+  background: transparent;
   border-bottom: 2px solid transparent;
   font-weight: 400;
   text-align: center;
@@ -56,3 +58,5 @@
   border-bottom-color: var(--chaek-color-border-strong);
   color: var(--chaek-color-text-primary);
 }
+
+.ui-Choice-Option:disabled { cursor: not-allowed; opacity: .5; }

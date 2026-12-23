@@ -1,5 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 
+import userEvent from '@testing-library/user-event';
+import { Route, Routes, useNavigate } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { http, HttpResponse } from 'msw';
@@ -93,9 +95,7 @@ describe('BookFeedPage', () => {
         expect(await screen.findByText(review.content)).toBeInTheDocument();
         expect(screen.getByText(review.bookTitle)).toBeInTheDocument();
         expect(screen.getByText(review.author.displayName)).toBeInTheDocument();
-        expect(
-          screen.getByText(`답글 ${review.replyCount}`),
-        ).toBeInTheDocument();
+        expect(screen.getByText(`답글 ${review.replyCount}`)).toBeInTheDocument();
       }
       expect(onFeedRequest).toHaveBeenCalledWith('2');
 
@@ -107,4 +107,28 @@ describe('BookFeedPage', () => {
       vi.restoreAllMocks();
     }
   });
+});
+
+it('상세에서 뒤로 돌아오면 방문한 감상에 다시 초점을 준다', async () => {
+  const user = userEvent.setup();
+  const restore = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const feed = vi.fn(() => HttpResponse.json({ ...feedReviewsPage1, nextPage: null }));
+  server.use(http.get(ENV.APP_API_URL + '/api/v1/feed/reviews', feed));
+  function Detail() {
+    const navigate = useNavigate();
+    return <button onClick={() => navigate(-1)}>뒤로</button>;
+  }
+  renderProvider(
+    <Routes>
+      <Route path="/feed" element={<BookFeedPage />} />
+      <Route path="/books/:isbn" element={<Detail />} />
+    </Routes>,
+    { initialEntries: ['/feed'] },
+  );
+  const text = feedReviewsPage1.reviews[1]!.content;
+  await user.click(await screen.findByText(text));
+  await user.click(screen.getByRole('button', { name: '뒤로' }));
+  expect(await screen.findByText(text)).toHaveFocus();
+  expect(restore).toHaveBeenCalledTimes(1);
+  expect(feed).toHaveBeenCalledTimes(2);
 });

@@ -38,7 +38,7 @@ import type { BookFeedProps } from './BookFeed.types';
 const SPOILER_PLACEHOLDER_REVIEW = '짹짹짹 짹짹 짹짹짹짹. 짹짹짹 짹짹짹 짹짹짹 짹짹짹짹 짹짹짹짹.';
 
 export const BookFeed = memo((props: BookFeedProps) => {
-  const { review, onFeedRefresh } = props;
+  const { review, onFeedRefresh, onOpen } = props;
 
   const { isAuthenticated, user, guest } = useAuthContext();
 
@@ -54,13 +54,15 @@ export const BookFeed = memo((props: BookFeedProps) => {
       return;
     }
 
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onOpen?.(e.currentTarget);
     track('navigate', {
       destination: 'book_detail',
       source: 'book_feed',
     });
   };
 
-  const handleClickBook = () => {
+  const handleClickBook = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) onOpen?.(e.currentTarget);
     track('navigate', {
       destination: 'book_detail',
       source: 'book_feed',
@@ -137,7 +139,11 @@ export const BookFeed = memo((props: BookFeedProps) => {
       <Divider />
       <Partition key={review.reviewId}>
         <Partition.Item className={styles.book}>
-          <Link to={`/books/${review.isbn13}`} onClick={handleClickBook}>
+          <Link
+            id={'feed-book-' + review.reviewId}
+            to={`/books/${review.isbn13}`}
+            onClick={handleClickBook}
+          >
             <Media
               media={<ImgBox size="large" img={review.bookCoverImageUrl} />}
               title={review.bookTitle}
@@ -171,7 +177,11 @@ export const BookFeed = memo((props: BookFeedProps) => {
                 </Shell>
               </Entry.Header>
               <Entry.Body>
-                <Link to={`/books/${review.isbn13}`} onClick={handleClickShowSpoiler}>
+                <Link
+                  id={'feed-review-' + review.reviewId}
+                  to={`/books/${review.isbn13}`}
+                  onClick={handleClickShowSpoiler}
+                >
                   {showSpoilerVisible ? (
                     <>
                       {review.content}

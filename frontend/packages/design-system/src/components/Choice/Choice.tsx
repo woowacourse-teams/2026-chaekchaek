@@ -52,6 +52,11 @@ export const Choice = <T extends ElementType>(props: Props<T>) => {
       {options.map((option) => {
         return (
           <Option
+            key={option.value}
+            as="button"
+            type="button"
+            disabled={disabled}
+            aria-pressed={option.value === value}
             isActive={option.value === value}
             onClick={() => {
               handleChange(option.value);

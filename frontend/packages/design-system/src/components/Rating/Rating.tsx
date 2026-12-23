@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { ElementType } from 'react';
 
 import { View } from '#internal/components/View';
@@ -42,25 +43,41 @@ export const Rating = <T extends ElementType>(props: Props<T>) => {
 
   const customStyles = { ...spacingStyle, ...style };
 
-  const handleChange = (rating: number) => {
-    onChange?.(rating);
-  };
+  const name = useId();
 
   return (
     <View as={as} className={classname} style={customStyles} {...restProps}>
       {title && <div className={styles.title}>{title}</div>}
-      <div className={styles.stars}>
-        {Array.from({ length: 5 }).map((_, index) => {
-          return (
+      <div
+        className={styles.stars}
+        role={onChange ? 'radiogroup' : 'img'}
+        aria-label={onChange ? '별점' : '별점 ' + value + '점'}
+      >
+        {[1, 2, 3, 4, 5].map((score) => {
+          const star = (
             <RatingStar
-              key={index}
-              active={index + 1 <= value}
-              half={index + 0.5 <= value && value < index + 1}
+              key={score}
+              as="span"
+              aria-hidden="true"
+              active={score <= value}
+              half={score - 0.5 <= value && value < score}
               size={size}
-              onClick={() => {
-                handleChange(index + 1);
-              }}
             />
+          );
+          return onChange ? (
+            <label key={score} className={styles.option}>
+              <input
+                type="radio"
+                name={name}
+                aria-label={score + '점'}
+                value={score}
+                checked={value === score}
+                onChange={() => onChange(score)}
+              />
+              {star}
+            </label>
+          ) : (
+            star
           );
         })}
       </div>
