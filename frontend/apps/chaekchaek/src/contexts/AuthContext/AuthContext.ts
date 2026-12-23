@@ -3,6 +3,8 @@ import { createContext } from 'react';
 import type { GuestData, UserData } from './AuthContext.types';
 
 export type ContextValue = {
+  isCheckingAuth?: boolean;
+  authFailed?: boolean;
   isAuthenticated: boolean;
   user: UserData | null;
   updateAccount: (user: UserData) => void;

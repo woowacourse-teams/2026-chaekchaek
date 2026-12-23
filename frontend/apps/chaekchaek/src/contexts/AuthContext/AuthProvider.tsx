@@ -33,7 +33,12 @@ export const AuthProvider = ({ children }: Props) => {
   }, []);
 
   const getMembersMeLoadData = useCallback(async () => {
-    return await getMembersMe({});
+    try {
+      return await getMembersMe({});
+    } catch (error) {
+      if (error instanceof RequestAjaxError && error.status === 401) return null;
+      throw error;
+    }
   }, []);
   const { status: membersMeStatus } = useLoadData({
     queryFn: getMembersMeLoadData,
@@ -73,11 +78,7 @@ export const AuthProvider = ({ children }: Props) => {
         return;
       }
 
-      if (
-        membersMeStatus.status === 'error' &&
-        membersMeStatus.error &&
-        membersMeStatus.error?.status === 401
-      ) {
+      if (membersMeStatus.status === 'success' && !membersMeStatus.data) {
         if (guest === null) {
           return postAuthGuestTokenMutate({});
         }
@@ -102,9 +103,23 @@ export const AuthProvider = ({ children }: Props) => {
     initializeAuth();
   }, [membersMeStatus]);
 
+  const isCheckingAuth =
+    membersMeStatus.status === 'idle' ||
+    membersMeStatus.status === 'loading' ||
+    (!!membersMeStatus.data && !isAuthenticated);
+  const authFailed = membersMeStatus.status === 'error';
+
   const value = useMemo(
-    () => ({ isAuthenticated, user, updateAccount, guest, updateGuestAccount }),
-    [isAuthenticated, user, updateAccount, guest, updateGuestAccount],
+    () => ({
+      isCheckingAuth,
+      authFailed,
+      isAuthenticated,
+      user,
+      updateAccount,
+      guest,
+      updateGuestAccount,
+    }),
+    [isCheckingAuth, authFailed, isAuthenticated, user, updateAccount, guest, updateGuestAccount],
   );
 
   return <authContext.Provider value={value}>{children}</authContext.Provider>;

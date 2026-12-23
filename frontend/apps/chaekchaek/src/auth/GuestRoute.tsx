@@ -12,7 +12,7 @@ type Props = {
 const GuestRoute = ({ children }: Props) => {
   const navigate = useNavigate();
 
-  const { isAuthenticated } = useAuthContext();
+  const { isAuthenticated, isCheckingAuth } = useAuthContext();
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -22,6 +22,7 @@ const GuestRoute = ({ children }: Props) => {
     }
   }, [navigate, isAuthenticated]);
 
+  if (isCheckingAuth) return <p role="status">로그인 상태를 확인하고 있어요.</p>;
   if (isAuthenticated) return null;
 
   return children;

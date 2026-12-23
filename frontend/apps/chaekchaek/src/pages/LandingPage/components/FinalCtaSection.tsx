@@ -1,3 +1,4 @@
+import { APP_STORE_URL, GOOGLE_PLAY_URL } from '../storeDestination';
 import { landingImages } from '../imgs';
 import styles from '../LandingPage.module.css';
 import { LandingCtaLink } from './LandingCtaLink/index';
@@ -10,7 +11,10 @@ export const FinalCtaSection = () => (
       <LandingCtaLink to="/intro">책 방문하러 가기　→</LandingCtaLink>
     </div>
     <footer>
-      <span>책췍 CHAEKCHAEK</span>
+      <nav aria-label="앱 다운로드" className={styles.stores}>
+        <a href={APP_STORE_URL}>App Store</a>
+        <a href={GOOGLE_PLAY_URL}>Google Play</a>
+      </nav>
       <span>© 2026 책췍</span>
     </footer>
   </section>

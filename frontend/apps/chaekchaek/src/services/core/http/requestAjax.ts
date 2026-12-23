@@ -1,3 +1,4 @@
+import { rememberPage } from '@/auth/returnPath';
 import { ENV } from '@/configs/env';
 
 import { RequestAjaxError, RequestNetworkError } from './requestAjaxError';
@@ -84,6 +85,7 @@ export const create = () => {
         } catch (error) {
           const { redirectOnReissueFailure = true } = policy || {};
           if (window.location.pathname !== '/login' && redirectOnReissueFailure) {
+            rememberPage();
             window.location.href = '/login';
           }
           throw error;

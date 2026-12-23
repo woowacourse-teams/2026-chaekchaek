@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 import type { Options, Status, Result } from './useLoadData.types';
 import { RequestAjaxError } from '../http/requestAjaxError';
@@ -10,11 +10,9 @@ export const useLoadData = <TData = unknown>({ queryFn }: Options<TData>): Resul
     error: null,
   });
 
+  const latestRequest = useRef(0);
   const fetchData = useCallback(async (): Promise<TData | void> => {
-    // setStatus((prev) => ({
-    //   ...prev,
-    //   status: 'loading',
-    // }));
+    const request = ++latestRequest.current;
 
     setStatus({
       status: 'loading',
@@ -24,6 +22,7 @@ export const useLoadData = <TData = unknown>({ queryFn }: Options<TData>): Resul
 
     try {
       const data = (await queryFn()) as TData;
+      if (request !== latestRequest.current) return;
       setStatus({
         status: 'success',
         data: data,
@@ -31,6 +30,7 @@ export const useLoadData = <TData = unknown>({ queryFn }: Options<TData>): Resul
       });
       return data;
     } catch (error) {
+      if (request !== latestRequest.current) return;
       setStatus({
         status: 'error',
         data: null,

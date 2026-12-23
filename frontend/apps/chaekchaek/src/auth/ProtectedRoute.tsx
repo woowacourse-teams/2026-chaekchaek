@@ -1,32 +1,13 @@
-import { useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
-
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
-import { ROUTES } from '@/constants/routes';
+import { LoginPage } from '@/pages/LoginPage';
 
-type Props = {
-  children: ReactNode;
+export const ProtectedRoute = ({ children }: { children: ReactNode }) => {
+  const { isAuthenticated, isCheckingAuth, authFailed } = useAuthContext();
+
+  if (isCheckingAuth) return <p role="status">로그인 상태를 확인하고 있어요.</p>;
+  if (authFailed) {
+    return <button onClick={() => window.location.reload()}>로그인 상태 다시 확인하기</button>;
+  }
+  return isAuthenticated ? children : <LoginPage />;
 };
-
-const ProtectedRoute = ({ children }: Props) => {
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const { isAuthenticated } = useAuthContext();
-
-  useEffect(() => {
-    // if (!isAuthenticated) {
-    //   navigate(ROUTES.LOGIN, {
-    //     replace: true,
-    //     state: { from: location },
-    //   });
-    // }
-  }, [navigate, location, isAuthenticated]);
-
-  if (!isAuthenticated) return null;
-
-  return children;
-};
-
-export { ProtectedRoute };

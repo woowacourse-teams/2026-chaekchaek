@@ -63,3 +63,12 @@
   .finalCta>div { margin:auto 0; }.finalCta img { width:190px; height:190px; }.finalCta h2 { font-size:27px; line-height:38px; }.finalCta p { margin:8px 0 20px; font-size:11px; }.finalCta a { min-height:44px; padding:13px 22px; font-size:11px; }
   .finalCta footer { padding-top:16px; font-size:7px; gap:12px; }
 }
+
+.finalCta footer { flex-wrap: wrap; gap: 10px; }
+.finalCta .stores a {
+  padding: 12px 10px;
+  color: inherit;
+  background: transparent;
+  font-size: 14px;
+  text-decoration: underline;
+}

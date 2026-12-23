@@ -1,5 +1,6 @@
 import { Button } from '@chaekchaek/design-system';
 
+import { rememberPage } from '@/auth/returnPath';
 import { getOauthLoginUrl } from '@/auth/oauth';
 
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
@@ -40,6 +41,7 @@ export const SocialLoginButton = ({ provider, reverse }: SocialLoginButtonProps)
   });
 
   const handleClick = async () => {
+    rememberPage();
     if (!guest) {
       window.location.href = link;
       return;
@@ -55,8 +57,7 @@ export const SocialLoginButton = ({ provider, reverse }: SocialLoginButtonProps)
 
   return (
     <Button
-      as="a"
-      href="#"
+      type="button"
       onClick={handleClick}
       block
       size="large"

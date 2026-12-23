@@ -260,5 +260,5 @@ export const martianSearchBooks = [
 export const martianSearchPage = {
   totalCount: 11,
   nextPage: 2,
-  items: harrySearchBooks.slice(0, 10),
+  items: martianSearchBooks.slice(0, 10),
 };

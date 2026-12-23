@@ -7,7 +7,7 @@ import { ROUTES } from '@/constants/routes';
 const LandingHomePage = () => {
   const navigate = useNavigate();
 
-  const { isAuthenticated } = useAuthContext();
+  const { isAuthenticated, isCheckingAuth } = useAuthContext();
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -17,7 +17,7 @@ const LandingHomePage = () => {
     }
   }, [navigate, isAuthenticated]);
 
-  if (isAuthenticated) return null;
+  if (isCheckingAuth || isAuthenticated) return null;
 
   return <Navigate to={ROUTES.LANDING} replace />;
 };

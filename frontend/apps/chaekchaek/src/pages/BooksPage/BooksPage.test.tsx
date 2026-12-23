@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { Route, Routes, useNavigate } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 
 import { server } from '@/mocks/msw/server';
@@ -270,4 +271,67 @@ describe('BooksPage', () => {
 
     expect(screen.getByText(/로 로그인/)).toBeInTheDocument();
   });
+});
+
+it.each(['표지', '제목'])(
+  '%s로 이동한 뒤 한 번만 돌아오면 검색 2페이지가 보인다',
+  async (trigger) => {
+    server.use(
+      http.get(ENV.APP_API_URL + '/api/v1/books', () => HttpResponse.json(harrySearchPage2)),
+    );
+    const user = userEvent.setup();
+    function Detail() {
+      const navigate = useNavigate();
+      return <button onClick={() => navigate(-1)}>뒤로</button>;
+    }
+    renderProvider(
+      <Routes>
+        <Route path="/books" element={<BooksPage />} />
+        <Route path="/books/:isbn" element={<Detail />} />
+      </Routes>,
+      { initialEntries: ['/books?query=해리&page=2'] },
+    );
+    const title = await screen.findByText('해리 포터 5~7부 세트');
+    expect(screen.getByRole('status')).toHaveTextContent("'해리' 검색 결과가 표시되었습니다.");
+    await user.click(
+      trigger === '제목' ? title : screen.getByAltText('해리 포터 5~7부 세트 책 표지'),
+    );
+    await user.click(screen.getByText('뒤로'));
+    await screen.findByText('해리 포터 5~7부 세트');
+    expect(screen.getByRole('textbox', { name: '책 검색' })).toHaveValue('해리');
+    expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page');
+  },
+);
+
+it('앞선 검색 응답이 늦게 도착해도 마지막 검색 결과를 유지한다', async () => {
+  let finish!: (response: Response) => void;
+  const first = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  server.use(
+    http.get(ENV.APP_API_URL + '/api/v1/books', ({ request }) =>
+      new URL(request.url).searchParams.get('query') === '해리'
+        ? first
+        : HttpResponse.json(martianSearchPage),
+    ),
+  );
+  renderProvider(<BooksPage />, { initialEntries: ['/books?query=해리'] });
+  const input = screen.getByRole('textbox', { name: '책 검색' });
+  const user = userEvent.setup();
+  await user.clear(input);
+  await user.type(input, '마션{Enter}');
+  await screen.findByText('비커밍 마션');
+  await act(async () => {
+    const handled = new Promise<void>((resolve) => {
+      const done = () => {
+        server.events.removeListener('response:mocked', done);
+        resolve();
+      };
+      server.events.on('response:mocked', done);
+    });
+    finish(HttpResponse.json(harrySearchPage1));
+    await handled;
+  });
+  expect(screen.getByText('비커밍 마션')).toBeVisible();
+  expect(screen.queryByText('개소리에 대하여')).toBeNull();
 });

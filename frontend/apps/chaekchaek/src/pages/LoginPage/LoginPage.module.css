@@ -35,3 +35,5 @@
     margin-top: clamp(32px, 6.25vh, 50px);
   }
 }
+
+.home { margin-top: 20px; padding: 12px; text-decoration: underline; }

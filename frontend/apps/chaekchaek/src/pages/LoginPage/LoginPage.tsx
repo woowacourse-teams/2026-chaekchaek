@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/constants/routes';
 import { Layout, Main } from '@/frames';
 
 import { LoginHero } from './components/LoginHero';
@@ -18,6 +20,9 @@ export const LoginPage = () => {
           */}
           <SocialLoginButton provider="google" />
         </div>
+        <Link className={styles.home} to={ROUTES.INTRO}>
+          홈으로 돌아가기
+        </Link>
         <ReadingArchive />
       </Main>
     </Layout>

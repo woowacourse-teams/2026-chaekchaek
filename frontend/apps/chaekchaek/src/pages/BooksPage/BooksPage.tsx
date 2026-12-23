@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 
 import { Layout } from '@/frames';
 import { Header } from '@/frames';
@@ -42,35 +42,35 @@ export const BooksPage = () => {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const keywordQuery = searchParams.get('query') ?? '';
-  const defaultPage = searchParams.get('page') ? Number(searchParams.get('page')) : 1;
+  const page = Number(searchParams.get('page'));
+  const defaultPage = Number.isSafeInteger(page) && page > 0 ? page : 1;
 
   const [query, setQuery] = useState(() => keywordQuery ?? '');
-  const [page, setPage] = useState(() => Number(defaultPage) ?? 1);
+  useEffect(() => setQuery(keywordQuery), [keywordQuery]);
 
   const handleChangeQuery = (e: ChangeEvent<HTMLInputElement>) => {
     const { value } = e.target;
     setQuery(value);
-    setPage(1);
   };
 
   const handleSearch = () => {
+    const keyword = query.trim();
+    setQuery(keyword);
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
         next.set('page', '1');
-        next.set('query', query);
+        next.set('query', keyword);
         return next;
       },
       { replace: true },
     );
 
-    track('search', {
-      query: query,
-    });
+    if (keyword) track('search', { query: keyword });
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       handleSearch();
     }
   };
@@ -80,8 +80,6 @@ export const BooksPage = () => {
       page: defaultPage,
       query: keywordQuery,
     });
-
-    setPage(defaultPage);
 
     setSearchParams(
       (prev) => {
@@ -104,29 +102,30 @@ export const BooksPage = () => {
 
   const {
     status: { data, status },
-    refetch: refetchGEtBooksLoadData,
+    refetch: refetchBooks,
   } = useLoadData({
     queryFn: getBooksLoadData,
   });
 
-  const searchAnnouncement = keywordQuery.length
-    ? `입력한 키워드가 없습니다`
-    : data
-      ? data.items.length
-        ? `'${keywordQuery}' 검색 결과가 표시되었습니다.`
-        : `'${keywordQuery}' 검색 결과가 없습니다.`
-      : '';
+  const searchAnnouncement = !keywordQuery
+    ? ''
+    : status === 'loading'
+      ? '검색 중입니다.'
+      : status === 'error'
+        ? '검색 결과를 불러오지 못했어요.'
+        : data?.items.length
+          ? "'" + keywordQuery + "' 검색 결과가 표시되었습니다."
+          : data
+            ? "'" + keywordQuery + "' 검색 결과가 없습니다."
+            : '';
 
   const totalPages = data ? Math.ceil(data.totalCount / 10) : 1;
 
-  const navigation = useNavigate();
-  const handleMove = (isbn: string) => {
+  const trackBookClick = () => {
     track('navigate', {
       destination: 'book_detail',
       source: 'search',
     });
-
-    navigation(`/books/${isbn}`);
   };
 
   const [selectedBook, setSelectedBook] = useState<{
@@ -145,7 +144,7 @@ export const BooksPage = () => {
   };
 
   const handleBookRegistered = async ({ added, removed }: { added: boolean; removed: boolean }) => {
-    await refetchGEtBooksLoadData();
+    await refetchBooks();
 
     if (added) {
       track('library_add', {
@@ -209,7 +208,9 @@ export const BooksPage = () => {
                           <Icon.SearchIcon size="large" />
                         </IconButton>
                       }
-                      autoFocus
+                      autoFocus={!keywordQuery}
+                      enterKeyHint="search"
+                      placeholder="책 제목이나 작가를 검색해요"
                       value={query}
                       onChange={handleChangeQuery}
                       onKeyDown={handleKeyDown}
@@ -227,19 +228,17 @@ export const BooksPage = () => {
                   ? `'${keywordQuery}' 검색 결과`
                   : '책 제목이나 작가를 입력해 주세요.'}
               </Title>
+              {status === 'error' && (
+                <Button onClick={() => void refetchBooks()}>검색 다시 시도</Button>
+              )}
               {data && !data?.items?.length && <Notice height={500}>검색 결과가 없어요.</Notice>}
               <List>
                 {!!data?.items.length &&
                   data?.items.map((item) => {
                     return (
-                      <List.Item className={styles.result} key={item.isbn13}>
+                      <List.Item className={styles.result} key={item.isbn13 || item.coverImageUrl}>
                         <List.Item.Leading>
-                          <Link
-                            to={`/books/${item.isbn13}`}
-                            onClick={() => {
-                              handleMove(item.isbn13);
-                            }}
-                          >
+                          <Link to={`/books/${item.isbn13}`} onClick={trackBookClick}>
                             <ImgBox
                               img={item.coverImageUrl}
                               size="small"
@@ -250,9 +249,7 @@ export const BooksPage = () => {
                         <List.Item.Content
                           as={Link}
                           to={`/books/${item.isbn13}`}
-                          onClick={() => {
-                            handleMove(item.isbn13);
-                          }}
+                          onClick={trackBookClick}
                           title={item.title}
                           content={item.authors.join(' · ')}
                           description={`${item.publisher} · ${item.publishedDate}`}
@@ -299,7 +296,7 @@ export const BooksPage = () => {
                     );
                   })}
               </List>
-              {data && (
+              {!!data?.items.length && (
                 <Pagination
                   sx={{ mt: 5 }}
                   defaultPage={defaultPage}

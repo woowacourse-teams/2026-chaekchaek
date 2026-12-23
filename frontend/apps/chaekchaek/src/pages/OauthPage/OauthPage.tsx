@@ -1,32 +1,25 @@
-import { useCallback, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-
-import { useLoadData } from '@/services/core/useLoadData';
-import { getMembersMe } from '@/services/apis/membersMe/repository';
-
+import { useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { takeReturnPath } from '@/auth/returnPath';
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
-
 import { ROUTES } from '@/constants/routes';
 
 export const OauthPage = () => {
-  const getMembersMeLoadData = useCallback(async () => {
-    return await getMembersMe({});
-  }, []);
-  const {
-    status: { data: membersMeData },
-  } = useLoadData({
-    queryFn: getMembersMeLoadData,
-  });
-
-  const { updateAccount } = useAuthContext();
-
-  const navigation = useNavigate();
+  const { isAuthenticated, isCheckingAuth } = useAuthContext();
+  const navigate = useNavigate();
 
   useEffect(() => {
-    if (membersMeData) return updateAccount(membersMeData);
+    if (isAuthenticated) navigate(takeReturnPath(), { replace: true });
+  }, [isAuthenticated, navigate]);
 
-    navigation(ROUTES.HOME);
-  }, [membersMeData]);
+  if (isCheckingAuth || isAuthenticated) return <p role="status">로그인 상태를 확인하고 있어요.</p>;
 
-  return null;
+  return (
+    <main>
+      <p role="alert">로그인을 완료하지 못했어요.</p>
+      <Link to={ROUTES.LOGIN} replace>
+        다시 로그인하기
+      </Link>
+    </main>
+  );
 };
