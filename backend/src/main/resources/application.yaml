@@ -84,6 +84,7 @@ app:
     local-base-url: ${FRONTEND_LOCAL_BASE_URL:http://localhost:3000}
     dev-base-url: ${FRONTEND_DEV_BASE_URL:https://dev.chaekchaek.com}
     sub-base-url: ${FRONTEND_SUB_BASE_URL:https://chaekchaek-sub.vercel.app}
+    preview-base-url: ${FRONTEND_PREVIEW_BASE_URL:https://chaekchaek-sub-preview.vercel.app}
     allowed-origins: ${FRONTEND_ALLOWED_ORIGINS:http://localhost:3000,http://43.203.240.201,https://dev.chaekchaek.com}
     oauth-success-path: /oauth/callback
     oauth-failure-path: /login
