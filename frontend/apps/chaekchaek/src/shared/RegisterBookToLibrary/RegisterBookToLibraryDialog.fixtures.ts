@@ -23,6 +23,7 @@ export const unselectedLibraryResponse = {
   memberId: 3,
   name: '다시 읽고 싶은 책',
   isDefault: false,
+  maxSize: 1,
   totalCount: 0,
   items: [],
 };

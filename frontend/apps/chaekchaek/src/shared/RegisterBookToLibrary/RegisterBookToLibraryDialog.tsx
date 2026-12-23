@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { ChangeEvent } from 'react';
 
 import {
@@ -14,7 +14,6 @@ import {
 
 import { useLoadData } from '@/services/core/useLoadData';
 import { getLibraries } from '@/services/apis/libraries/repository';
-import { useExecute } from '@/services/core/useExecute';
 import { postLibrariesLibraryId } from '@/services/apis/librariesLibraryId/repository';
 
 import { useAuthContext } from '@/contexts/AuthContext/useAuthContext';
@@ -37,120 +36,113 @@ export const RegisterBookToLibraryDialog = ({
   }, [user?.memberId]);
 
   const {
-    status: { data: librariesData },
-  } = useLoadData({
-    queryFn: getLibrariesLoadData,
-  });
+    status: { data: librariesData, status },
+    refetch,
+  } = useLoadData({ queryFn: getLibrariesLoadData });
 
-  const initialSelection = useMemo(() => {
-    return librariesData?.libraries
-      .filter((library) => {
-        return library.items.find((item) => book.isbn === item.isbn13);
-      })
-      .map((library) => library.libraryId);
-  }, [librariesData, book.bookId]);
+  const [draft, setDraft] = useState<LibraryId[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const libraries = librariesData?.libraries ?? [];
+  const existing = libraries.filter((library) =>
+    library.items.some((item) => item.isbn13 === book.isbn),
+  );
+  const initial = existing.map((library) => library.libraryId);
+  const selection = draft ?? initial;
+  const added = libraries.filter(
+    ({ libraryId, items, maxSize }) =>
+      !initial.includes(libraryId) && selection.includes(libraryId) && !(items.length >= maxSize),
+  );
+  const removed = existing.filter(({ libraryId }) => !selection.includes(libraryId));
+  const changed = added.length > 0 || removed.length > 0;
+  const disabled = !librariesData || !changed || saving;
 
-  useEffect(() => {
-    if (!initialSelection) return;
-
-    setSelection(initialSelection);
-  }, [initialSelection]);
-
-  const [selection, setSelection] = useState<LibraryId[]>([]);
-  const handleChangeSelection = (e: ChangeEvent<HTMLInputElement>) => {
-    const libraryId = Number(e.target.value);
-
-    setSelection((prev) => {
-      const isIncluded = selection.includes(libraryId);
-      return isIncluded ? prev.filter((item) => item !== libraryId) : [...prev, libraryId];
-    });
+  const handleChangeSelection = (event: ChangeEvent<HTMLInputElement>) => {
+    const id = Number(event.target.value);
+    setDraft(event.target.checked ? [...selection, id] : selection.filter((item) => item !== id));
   };
-
-  const addBookToLibrary = async (addedLibraries: number[]) => {
-    return await Promise.all(
-      addedLibraries.map((libraryId) =>
-        postLibrariesLibraryId({
-          libraryId,
-          isbn13: book.isbn,
-        }),
-      ),
-    );
-  };
-
-  const deleteBookToLibrary = async (deletedLibraries: number[]) => {
-    const bookId = book.bookId;
-    if (!bookId) return;
-
-    return await Promise.all(
-      deletedLibraries.map((libraryId) =>
-        deleteLibrariesLibraryIdBooksBookId({
-          libraryId,
-          bookId,
-        }),
-      ),
-    );
-  };
-
-  const { mutate: postLibrariesLibraryIdMutate } = useExecute({
-    executeFn: addBookToLibrary,
-  });
-
-  const { mutate: deleteLibrariesLibraryIdBooksBookIdMutate } = useExecute({
-    executeFn: deleteBookToLibrary,
-  });
 
   const handleSubmit = async () => {
-    const initialLibraryIds = initialSelection ?? [];
-    const addedLibraries = selection?.filter((libraryId) => {
-      return !initialLibraryIds.includes(libraryId);
-    });
+    if (disabled) return;
+    setSaving(true);
+    setFailed(false);
+    try {
+      // 이동할 책장에 추가하지 못했다면 기존 책장에서 먼저 빼지 않는다.
+      const additions = await Promise.allSettled(
+        added.map(({ libraryId }) => postLibrariesLibraryId({ libraryId, isbn13: book.isbn })),
+      );
+      const canRemove = additions.every((result) => result.status === 'fulfilled');
+      const removals = canRemove
+        ? await Promise.allSettled(
+            removed.map(async ({ libraryId, items }) => {
+              const bookId = items.find((item) => item.isbn13 === book.isbn)?.bookId ?? book.bookId;
+              if (!bookId) throw new Error('책 번호를 확인할 수 없어요.');
+              await deleteLibrariesLibraryIdBooksBookId({ libraryId, bookId });
+            }),
+          )
+        : [];
 
-    const deletedLibraries = initialLibraryIds.filter((libraryId) => {
-      return !selection.includes(libraryId);
-    });
-
-    const requests: Promise<unknown>[] = [];
-
-    if (addedLibraries.length > 0) {
-      requests.push(postLibrariesLibraryIdMutate(addedLibraries));
+      const addedAny = additions.some((result) => result.status === 'fulfilled');
+      const removedAny = removals.some((result) => result.status === 'fulfilled');
+      const complete = canRemove && removals.every((result) => result.status === 'fulfilled');
+      if (!complete) {
+        setFailed(true);
+        await refetch();
+      }
+      if (addedAny || removedAny) {
+        await onBookRegistered?.({ added: addedAny, removed: removedAny });
+      }
+      if (complete) onClose();
+    } finally {
+      setSaving(false);
     }
-
-    if (deletedLibraries.length > 0) {
-      requests.push(deleteLibrariesLibraryIdBooksBookIdMutate(deletedLibraries));
-    }
-
-    if (requests.length) {
-      await Promise.all(requests);
-      await onBookRegistered?.({
-        added: !!addedLibraries.length,
-        removed: !!deletedLibraries.length,
-      });
-    }
-
-    onClose();
   };
 
   const infoMessage = '책장이 가득 찼어요.';
 
   return (
-    <Dialog onClose={onClose}>
+    <Dialog onClose={onClose} dismissible={saving} aria-label="책장 선택하기">
       <Dialog.Container>
-        <Dialog.Header subTitle={`최근 담은 책장이 선택되어 있어요.`}>책장 선택하기</Dialog.Header>
+        <Dialog.Header
+          subTitle={
+            initial.length
+              ? '이 책이 담긴 책장이 선택되어 있어요.'
+              : '책을 담을 책장을 선택해 주세요.'
+          }
+        >
+          책장 선택하기
+        </Dialog.Header>
         <Dialog.Body>
+          {status === 'loading' && <p role="status">책장을 불러오고 있어요.</p>}
+          {status === 'error' ? (
+            <Button onClick={() => void refetch()}>책장 다시 불러오기</Button>
+          ) : (
+            failed &&
+            librariesData && (
+              <p role="alert">일부 요청을 완료하지 못했어요. 책장 선택을 확인해 주세요.</p>
+            )
+          )}
           <List>
             {librariesData?.libraries.map((library) => {
-              const isIncluded = selection.includes(library.libraryId);
+              const wasIncluded = initial.includes(library.libraryId);
 
               const isLimitReached = library.items.length >= library.maxSize;
 
-              const isCheckDisabled = !isIncluded && isLimitReached;
+              const isCheckDisabled = !wasIncluded && isLimitReached;
+              const isIncluded = !isCheckDisabled && selection.includes(library.libraryId);
 
               return (
                 <List.Item key={library.libraryId}>
                   <List.Item.Leading>
                     <ScrollArea height="auto" width="80px">
                       {library.items.map((item) => {
-                        return <ConstrainedImgBox img={item.spineImageUrl} height="40px" />;
+                        return (
+                          <ConstrainedImgBox
+                            key={item.bookId}
+                            img={item.spineImageUrl ?? item.coverImageUrl}
+                            height="40px"
+                          />
+                        );
                       })}
                     </ScrollArea>
                   </List.Item.Leading>
@@ -171,7 +163,8 @@ export const RegisterBookToLibraryDialog = ({
                   <List.Item.Trailing>
                     <Checkbox
                       size="large"
-                      disabled={isCheckDisabled}
+                      aria-label={library.name}
+                      disabled={isCheckDisabled || saving}
                       checked={isIncluded}
                       value={library.libraryId}
                       onChange={handleChangeSelection}
@@ -184,11 +177,11 @@ export const RegisterBookToLibraryDialog = ({
         </Dialog.Body>
         <Dialog.Footer>
           <ButtonStack>
-            <Button block variant="ghost" onClick={onClose}>
+            <Button block variant="ghost" disabled={saving} onClick={onClose}>
               닫기
             </Button>
-            <Button block variant="primary" onClick={handleSubmit}>
-              이 책장에 담기
+            <Button block variant="primary" disabled={disabled} onClick={handleSubmit}>
+              {saving ? '저장 중' : initial.length ? '변경사항 저장' : '이 책장에 담기'}
             </Button>
           </ButtonStack>
         </Dialog.Footer>
