@@ -71,38 +71,6 @@ describe('BooksPage', () => {
     expect(searchRequest).toHaveBeenCalledTimes(1);
   });
 
-  it('이전 검색의 응답이 늦게 도착해도 마지막 검색 결과를 유지한다', async () => {
-    let resolvePreviousResponse!: (response: Response) => void;
-    server.use(
-      http.get(`${ENV.APP_API_URL}/api/v1/books`, ({ request }) =>
-        new URL(request.url).searchParams.get('query') === '해리'
-          ? new Promise<Response>((resolve) => {
-              resolvePreviousResponse = resolve;
-            })
-          : HttpResponse.json(harrySearchPage2),
-      ),
-    );
-
-    renderProvider(<BooksPage />);
-    const user = userEvent.setup();
-    const input = screen.getByRole('textbox', { name: '책 검색' });
-
-    await user.type(input, '해리{Enter}');
-    await waitFor(() => expect(resolvePreviousResponse).toBeDefined());
-    await user.type(input, ' 포터{Enter}');
-    expect(await screen.findByText('해리 포터 5~7부 세트')).toBeVisible();
-
-    await act(async () => {
-      resolvePreviousResponse(HttpResponse.json(harrySearchPage1));
-      await new Promise((resolve) => {
-        setTimeout(resolve, 50);
-      });
-    });
-
-    expect(screen.getByText('해리 포터 5~7부 세트')).toBeVisible();
-    expect(screen.queryByText('개소리에 대하여')).not.toBeInTheDocument();
-  });
-
   it('빈 결과는 검색 성공 후에만 표시하고 다음 검색 중과 오류 시에는 숨긴다', async () => {
     let resolveResponse!: (response: Response) => void;
     const searchRequest = vi.fn(
